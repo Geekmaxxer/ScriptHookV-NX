@@ -41,3 +41,12 @@ timing and long-session behavior remain hardware acceptance requirements. Local
 ARM64 tests exercise decoding and catalogue behavior with modeled GPU operations.
 
 See [texture verification](../../docs/verification/TEXTURE-CATALOG1.md).
+
+## Startup rollback
+
+To exercise failed startup, place a one-byte `reject.txt` containing `1` in
+`settings/texture-catalog-example/` before loading the NRO. The initializer
+uploads one image, queues it, records `queued` in `startup-texture.txt`, and
+rejects startup. The loader should report `plugin_initialization_failed` with
+zero resident mapping, cached textures and texture memory for this plugin.
+Remove `reject.txt` and use **Load Now** to run the normal workload.

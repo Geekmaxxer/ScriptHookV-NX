@@ -163,6 +163,7 @@ void discard(Plugin& p){
     const bool stopping=p.stopping;p.stopping=true;
     const bool drained=PluginResources::Drain(&p);p.stopping=stopping;
     if(!drained&&PluginResources::Count(&p))return;
+    if(!PluginTextures::Discard(&p)){++p.cleanup_failures;return;}
     if(!PluginHeap::Discard(&p))return;
     if(p.loaded){
         // The target SDK completes the unload or aborts. It has no Result return.

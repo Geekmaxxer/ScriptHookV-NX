@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reclaim uploaded textures and their memory budget when an unpublished plugin fails to load.
 - Grow the shared texture draw queue within the plugin memory budget.
 - Add opt-in resident C++ static initialization, including ordered construction and rollback on failed load.
 - Release rejected NRO mappings using the target SDK's unload contract.

@@ -149,6 +149,9 @@ results bound admission. A failed create returns zero and publishes no ID.
 Successfully admitted metadata pages remain accounted and reusable after an
 upload failure. A rejected allocation does not consume its budget reservation.
 The charge is not a measured total GPU footprint.
+An unpublished plugin that fails to start releases its uploaded images and
+returns their charges to the shared budget. Resident plugins keep their texture
+IDs across script stop and restart.
 
 The draw queue holds 128 instances inline and grows in pages of 64 under
 the shared plugin budget. The PC SDK's 64 indices per texture still apply.

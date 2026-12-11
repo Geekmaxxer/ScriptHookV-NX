@@ -144,10 +144,15 @@ uintptr_t EngineApi::CreateTexture(const void* bgra,uint32_t width,uint32_t heig
     if(!Memory::Read(texture,table)||table!=Memory::s_mainBase+engine_binding::texture_vtable||
        !Memory::Read(table+0x60,valid)||valid!=Memory::s_mainBase+engine_binding::texture_valid)return 0;
     if(reinterpret_cast<bool(*)(uintptr_t)>(valid)(texture))return texture;
-    uintptr_t destroy=0;
-    if(Memory::Read(table+8,destroy)&&destroy==Memory::s_mainBase+engine_binding::texture_delete)
-        reinterpret_cast<void(*)(uintptr_t)>(destroy)(texture);
+    (void)DestroyTexture(texture);
     return 0;
+}
+bool EngineApi::DestroyTexture(uintptr_t texture) {
+    uintptr_t table=0,destroy=0;
+    if(!Context()||!Memory::Read(texture,table)||table!=Memory::s_mainBase+engine_binding::texture_vtable||
+       !Memory::Read(table+8,destroy)||destroy!=Memory::s_mainBase+engine_binding::texture_delete)return false;
+    reinterpret_cast<void(*)(uintptr_t)>(destroy)(texture);
+    return true;
 }
 bool EngineApi::Sprite(uintptr_t texture,float x,float y,float width,float height,float degrees,int r,int g,int b,int a) {
     if(!Context()||!Memory::IsReadable(texture,0x88))return false;

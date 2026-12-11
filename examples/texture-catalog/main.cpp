@@ -82,6 +82,20 @@ void Stop() {
     ++stop_count;
     Report();
 }
+
+bool Initialize() {
+    char reject = 0;
+    size_t read = 0;
+    if (!scriptReadFile("reject.txt", &reject, 1, &read) || read != 1 || reject != '1') return true;
+    const int texture = createTexture("tile00.png");
+    if (texture) {
+        const ShvNxTextureDraw draw = {
+            texture, 0, 0, 0, .15f, .15f, .5f, .5f, .5f, .5f, 0.f, 1.f, 1.f, 1.f, 1.f, 1.f
+        };
+        if (drawTextureChecked(&draw)) scriptSaveFile("startup-texture.txt", "queued\n", 7);
+    }
+    return false;
+}
 }
 
-SHV_NX_PLUGIN_WITH_STOP("texture-catalog-example", Main, Stop)
+SHV_NX_PLUGIN_WITH_LIFECYCLE("texture-catalog-example", Main, Initialize, Stop)

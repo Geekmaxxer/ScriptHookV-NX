@@ -68,6 +68,20 @@ workload's physical Switch acceptance remain open.
 | Runtime `subsdk5` | `3129541aaa43b4d23e1e9e215f8c7c3eb9192e4decfb65b38779ad5220f29925` |
 | `texture-catalog.nro` | `97d43f0a6e5664276e3829147fb2e4e0c8b165a2608798dd6c77af0923732cc3` |
 
+### Texture rollback and retry
+
+The texture probe uploaded and queued an image before deliberately rejecting
+initialization. The loader reported `plugin_initialization_failed`, an unloaded
+module, zero cached textures and zero texture memory for that plugin. In the
+same game process, a loader request retried the same entry after removing the
+rejection fixture. The retry loaded 80 images, queued 160 instances, completed
+360 animation frames and reported zero failures.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Runtime `subsdk5` | `8f3ed9b111161295e952267866e511702b8f7ed4f69e54e930e1b4a3340e1ddb` |
+| `texture-catalog.nro` | `e56cc1152e569e4fc683018d6963862305040cbc4327bd4c4f16480fd1af7ee8` |
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the

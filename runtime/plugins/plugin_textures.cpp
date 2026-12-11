@@ -135,10 +135,12 @@ float sine_turns(float turns){
 }
 int PluginTextures::Create(void* owner,const char* id,const char* name){
     if(!owner||!id||!name||loading||!EngineApi::Context())return 0;
+    size_t available=texture_count;
     for(size_t i=0;i<texture_count;++i){const auto& t=textures[i];
+        if(!t.owner&&available==texture_count)available=i;
         if(t.owner==owner&&same(t.id,id)&&same(t.name,name))return int(i)+1;
     }
-    if(texture_count>=INT32_MAX)return 0;
+    if(available==texture_count&&texture_count>=INT32_MAX)return 0;
     struct Busy {Busy(){loading=true;}~Busy(){loading=false;}} busy;
     char path[128]{};size_t at=0;
     for(const char* s="assets/";*s;++s)path[at++]=*s;
@@ -157,16 +159,18 @@ int PluginTextures::Create(void* owner,const char* id,const char* name){
     const size_t size=size_t(width)*size_t(height)*4;
     const size_t charge=2*((size+4095)&~size_t(4095))+4096;
     if(!PluginLoader::ReserveExtraMemory(charge)){image_free(pixels);return 0;}
-    if(!prepare_slot(textures,texture_count)){PluginLoader::ReleaseExtraMemory(charge);image_free(pixels);return 0;}
+    if(available==texture_count&&!prepare_slot(textures,texture_count)){
+        PluginLoader::ReleaseExtraMemory(charge);image_free(pixels);return 0;
+    }
     for(size_t i=0;i<size;i+=4){const auto r=pixels[i];pixels[i]=pixels[i+2];pixels[i+2]=r;}
     const auto texture=EngineApi::CreateTexture(pixels,uint32_t(width),uint32_t(height));image_free(pixels);
     if(!texture){PluginLoader::ReleaseExtraMemory(charge);return 0;}
-    auto* free=&textures[texture_count];
-    *free={};free->owner=owner;free->texture=texture;free->bytes=charge;
-    for(size_t i=0;name[i]&&i+1<sizeof(free->name);++i)free->name[i]=name[i];
-    for(size_t i=0;id[i]&&i+1<sizeof(free->id);++i)free->id[i]=id[i];
-    ++texture_count;
-    return int(texture_count);
+    auto& record=textures[available];
+    record={};record.owner=owner;record.texture=texture;record.bytes=charge;
+    for(size_t i=0;name[i]&&i+1<sizeof(record.name);++i)record.name[i]=name[i];
+    for(size_t i=0;id[i]&&i+1<sizeof(record.id);++i)record.id[i]=id[i];
+    if(available==texture_count)++texture_count;
+    return int(available)+1;
 }
 bool PluginTextures::Draw(void* owner,const ShvNxTextureDraw* pointer){
     ShvNxTextureDraw d{};
@@ -211,13 +215,25 @@ void PluginTextures::Stop(void* owner){
         else link=&(*link)->next;
     }
 }
+bool PluginTextures::Discard(void* owner){
+    Stop(owner);
+    bool released=true;
+    for(size_t i=0;i<texture_count;++i){
+        auto& texture=textures[i];
+        if(texture.owner!=owner)continue;
+        if(!EngineApi::DestroyTexture(texture.texture)){released=false;continue;}
+        PluginLoader::ReleaseExtraMemory(texture.bytes);
+        texture={};
+    }
+    return released;
+}
 bool PluginTextures::Active(void* owner){
     if(!owner)return pending_instances!=nullptr;
     for(const auto* i=pending_instances;i;i=i->next)if(i->owner==owner)return true;
     return false;
 }
 size_t PluginTextures::Bytes(void* owner){size_t bytes=0;for(size_t i=0;i<texture_count;++i)if(textures[i].owner==owner)bytes+=textures[i].bytes;return bytes;}
-size_t PluginTextures::Count(void* owner){size_t count=0;for(size_t i=0;i<texture_count;++i)if(!owner||textures[i].owner==owner)++count;return count;}
+size_t PluginTextures::Count(void* owner){size_t count=0;for(size_t i=0;i<texture_count;++i)if(textures[i].owner&&(!owner||textures[i].owner==owner))++count;return count;}
 size_t PluginTextures::MetadataBytes(){return texture_metadata_bytes;}
 void PluginTextures::Frame(){
     if(!pending_instances)return;

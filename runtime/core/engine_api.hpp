@@ -13,6 +13,7 @@ public:
     static bool KeyboardSupported();
     static bool Keyboard(KeyboardState& out);
     static uintptr_t CreateTexture(const void* bgra,uint32_t width,uint32_t height);
+    static bool DestroyTexture(uintptr_t texture);
     static bool Sprite(uintptr_t texture,float x,float y,float width,float height,float degrees,int r,int g,int b,int a);
 };
 }
