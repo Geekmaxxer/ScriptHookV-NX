@@ -142,6 +142,11 @@ the runtime drains them. Keep a single ownership path for each request. Mixing
 the lease API with raw streaming requests or raw releases for the same model
 can interfere with engine request state.
 
+The loader report includes the number of live leases globally and per plugin.
+A resident plugin can restart after cleanup completes. If the runtime cannot
+release an outstanding engine request during restart, the loader reports
+`model_cleanup_incomplete`.
+
 Check `SHV_NX_CAP_MODEL_LEASES` when supporting earlier runtimes.
 See the [model lease example](../../examples/model-leases/README.md).
 

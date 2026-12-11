@@ -139,6 +139,7 @@ const char* error_name(uint32_t value,uint32_t step){
         case 0x10016:return "plugin_memory_budget_exceeded";
         case 0x10023:return "module_image_limit_exceeded";
         case 0x10024:return "module_bss_limit_exceeded";
+        case 0x10025:return "model_cleanup_incomplete";
         case 0x10017:return "duplicate_plugin_policy_files";
         case 0x10018:return "plugin_file_missing";
         case 0x10019:return "invalid_startup_policy";
@@ -164,7 +165,7 @@ void discard(Plugin& p){
     const bool stopping=p.stopping;p.stopping=true;
     const bool drained=PluginResources::Drain(&p);p.stopping=stopping;
     if(!drained&&PluginResources::Count(&p))return;
-    if(!PluginModels::Drain(&p)){++p.cleanup_failures;return;}
+    if(PluginModels::Count(&p))return;
     if(!PluginTextures::Discard(&p)){++p.cleanup_failures;return;}
     if(!PluginHeap::Discard(&p))return;
     if(p.loaded){
@@ -452,13 +453,16 @@ void fail(Plugin& p,uint32_t reason){
         if(!ScriptManager::RunResourceCleanup(p.finish_static_initialization,nullptr))++p.cleanup_failures;
         p.finish_static_initialization=nullptr;
     }
-    (void)PluginResources::Drain(&p);p.stopping=stopping;
+    (void)PluginResources::Drain(&p);
+    if(!PluginModels::Drain(&p))++p.cleanup_failures;
+    p.stopping=stopping;
     p.error=reason;discard(p);
 }
 void load(Plugin& p){
     if(p.loaded){
         if(!p.active||!p.run){p.error=0x1001a;return;}
         if(running(p))return;
+        if(!PluginModels::Drain(&p)){p.error=0x10025;++p.cleanup_failures;return;}
         if(!ScriptManager::Register(p.run)){p.error=0x10009;return;}
         for(uint32_t i=0;i<p.additional_count;++i)if(!ScriptManager::Register(p.additional[i])){
             stop_scripts(p);p.error=0x10009;return;
@@ -782,6 +786,7 @@ void PluginLoader::Report(){
     field("plugin_directory_entries",plugin_entries);field("binding_directory_entries",binding_entries);field("native_manifests",NativeManifest::Count());
     field("resident_limit",RuntimeConfig::Residents());field("plugin_memory_budget",RuntimeConfig::MemoryBytes());field("plugin_memory_accounted",memory_used());field("last_action_error",last_action_error);
     field("textures_cached",PluginTextures::Count());field("texture_metadata_bytes",PluginTextures::MetadataBytes());
+    field("model_leases",PluginModels::Count());
     field("resource_metadata_bytes",PluginResources::MetadataBytes());
     field("heap_metadata_bytes",PluginHeap::MetadataBytes());field("heap_block_capacity",PluginHeap::BlockCapacity());
     field("heap_arena_capacity",PluginHeap::ArenaCapacity());field("heap_lookup_capacity",PluginHeap::LookupCapacity());
@@ -806,6 +811,7 @@ void PluginLoader::Report(){
         field("additional_entries",p.additional_count);field("callbacks_active",PluginCallbacks::Active(const_cast<Plugin*>(&p)));
         field("callback_failures",PluginCallbacks::Failures(const_cast<Plugin*>(&p)));field("texture_memory_bytes",PluginTextures::Bytes(const_cast<Plugin*>(&p)));
         field("textures_cached",PluginTextures::Count(const_cast<Plugin*>(&p)));
+        field("model_leases",PluginModels::Count(const_cast<Plugin*>(&p)));
         field("resource_count",PluginResources::Count(const_cast<Plugin*>(&p)));field("resource_failures",PluginResources::Failures(const_cast<Plugin*>(&p)));
         field("resource_capacity",PluginResources::Capacity(const_cast<Plugin*>(&p)));}
     // Leave room for a complete clipping field even when the body reaches its cap.

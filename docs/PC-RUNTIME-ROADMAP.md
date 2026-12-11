@@ -199,7 +199,7 @@ Evidence: [owned-resource contract](reference/OWNED-RESOURCES.md) and
 - [ ] Pin a substantial port and inventory required native/memory/resource behavior.
 - [ ] Add verified target adapters for missing engine and streaming services.
 - [x] Provide owner-scoped model requests with shared leases and verify normal completion and restart in Eden.
-- [ ] Verify concurrent model use across plugins and cleanup during cancellation and failed startup.
+- [x] Verify concurrent model use across plugins and cleanup during cancellation and failed startup in Eden.
 - [ ] Validate asset ownership, cleanup and transitions with concurrent mods.
 
 PC ScriptHookV exposes natives; it does not replace Windows, DirectX or library

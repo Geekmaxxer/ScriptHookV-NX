@@ -9,5 +9,6 @@ public:
     static ShvNxModelState Status(void* owner,ShvNxModelLease lease);
     static bool Release(void* owner,ShvNxModelLease lease);
     static bool Drain(void* owner);
+    static size_t Count(void* owner=nullptr);
 };
 }

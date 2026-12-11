@@ -95,4 +95,13 @@ bool PluginModels::Drain(void* owner){
     }
     return complete;
 }
+
+size_t PluginModels::Count(void* owner){
+    size_t count=0;
+    for(size_t i=0;i<used;++i){
+        const auto& lease=leases[i];
+        if(lease.owner&&(!owner||lease.owner==owner))++count;
+    }
+    return count;
+}
 }

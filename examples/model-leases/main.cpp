@@ -27,8 +27,24 @@ void Run() {
         .Add("\nshared=").UInt(shared).Add("\nreleased=").UInt(released)
         .Add("\nready=").UInt(state == ShvNxModel_Ready).Add("\n");
     if (report.Complete()) scriptSaveFile("result.txt", report.CStr(), report.Size());
+    char hold = 0;
+    size_t read = 0;
+    if (runs == 1 && scriptReadFile("hold.txt", &hold, 1, &read) && read == 1 && hold == '1') {
+        // Leave the lease active while exercising Kill Process.
+        for (unsigned frames = 0; frames < 1800; ++frames) WAIT(0);
+    }
     // Natural completion drains the remaining lease.
+}
+
+bool Initialize() {
+    char reject = 0;
+    size_t read = 0;
+    if (!scriptReadFile("reject.txt", &reject, 1, &read) || read != 1 || reject != '1') return true;
+    ShvNxModelLease lease = 0;
+    if (scriptRequestModel(Hash(MISC::GET_HASH_KEY("prop_roadcone02a")), &lease))
+        scriptSaveFile("startup.txt", "requested\n", 10);
+    return false;
 }
 }
 
-SHV_NX_PLUGIN("model-leases", Run)
+SHV_NX_PLUGIN_WITH_INIT("model-leases", Run, Initialize)

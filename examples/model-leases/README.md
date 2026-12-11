@@ -18,3 +18,15 @@ checks that the previous lease is no longer usable.
 
 See [the streaming contract](../../docs/reference/EXTENSIONS.md#model-leases)
 for ownership and cleanup rules.
+
+## Cancellation and rejected startup
+
+For cancellation, create a one-byte `hold.txt` containing `1` in the example's
+settings directory before launch. Use **Kill Process** after `result.txt` is
+written. The loader report should show zero `model_leases` for the stopped
+plugin. Select **Load Now** to check `prior_cleanup=1` on the second run.
+
+For failed startup, use `reject.txt` containing `1`. The initializer requests
+the model, writes `requested` to `startup.txt`, and rejects startup. The
+loader should report `plugin_initialization_failed` with zero model leases
+and no resident mapping for the example. Remove the test markers afterward.

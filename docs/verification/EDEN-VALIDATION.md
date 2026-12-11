@@ -109,6 +109,21 @@ failures. The test does not create entities.
 | Runtime `subsdk5` | `ea6bc07fcfad620c5572d6881b6781d88b24356904d9119be421a3b9a317a630` |
 | `model-leases.nro` | `820ac9abec3a76e3d40b55deaf27dfb6e7731685c0249e6f2685c3a288594761` |
 
+### Cancellation and rollback
+
+Two plugins held the same model. Cancelling one left the second plugin's
+lease ready. The cancelled plugin restarted with its previous lease retired.
+After both finished, their lease counts and the global count were zero. In a
+separate launch, a plugin requested the model during initialization and then
+rejected startup. The loader reported zero remaining leases, no resident
+mapping for the rejected plugin and zero cleanup failures.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Runtime `subsdk5` | `4cc1e980ced99b5bf17a64d5e021f3cabf10c18476952dd71d00a4c770834d10` |
+| `model-leases.nro` | `7a0ccf0eb5fa66be384ebc5acb6747ca5672cd8aaf274167a754c4ea30734e42` |
+| Local cancellation driver | `65b460443dbffcde7f0e9876fa0a99f6c6cbd5b1f280ba921507735d68884e25` |
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the
