@@ -205,7 +205,7 @@ def main():
                   segment_sha256={segment['name']: hashlib.sha256(image.read(segment['memory_offset'],segment['size'])).hexdigest()
                                   for segment in image.layout},
                   toolchain=dict(compiler=str(compiler), elf2nso=str(elf2nso), readelf=str(readelf)),
-                  external_plugin_loading_enabled=True,
+                  external_plugin_loading_enabled=True, static_initialization_supported=True,
                   runtime_scheduler_enabled=True, startup_scripts=0,
                   runtime_max_scripts=limits['SHVNX_DEFAULT_SCRIPT_SLOTS'], runtime_stack_bytes=65536,
                   plugin_resident_limit=limits['SHVNX_DEFAULT_RESIDENT_PLUGINS'],

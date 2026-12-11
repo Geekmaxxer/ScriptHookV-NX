@@ -19,6 +19,23 @@ from report_summary import summarize
 from runtime_limits import definitions, build_defaults, render, validate, module_requirements, HEADER
 
 class PortableTests(unittest.TestCase):
+    def test_static_initialization_requires_owner_heap(self):
+        from build_plugin import build
+        with self.assertRaisesRegex(ValueError, 'requires c_runtime'):
+            build([], None, static_initialization=True)
+        with tempfile.TemporaryDirectory() as name:
+            folder=Path(name)/'mod'
+            create('hello','static-example',folder)
+            project=folder/'project.json'
+            data=json.loads(project.read_text())
+            data['static_initialization']=True
+            project.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, 'requires c_runtime'):
+                inputs(project)
+            data['c_runtime']=True
+            project.write_text(json.dumps(data))
+            self.assertTrue(inputs(project)[0]['static_initialization'])
+
     def test_target_identity_uses_validated_profile(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)

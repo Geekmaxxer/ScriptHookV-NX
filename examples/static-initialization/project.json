@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "kind": "nro",
+  "id": "static-initialization",
+  "sources": ["main.cpp", "global.cpp"],
+  "includes": [],
+  "c_runtime": true,
+  "static_initialization": true
+}

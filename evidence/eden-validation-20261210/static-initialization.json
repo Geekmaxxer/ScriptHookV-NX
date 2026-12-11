@@ -1,0 +1,34 @@
+{
+  "eden_build": "5b35610e70-split-xc-dump-support",
+  "title_id": "0100b00b51230000",
+  "main_build_id": "6e3e9b3af5746e74b615bd981080c9271bc22662000000000000000000000000",
+  "runtime_sha256": "413465ce8661154284b34d6014a0d7b6c86091165f94fe83561a328e14fd6c04",
+  "verification_zip_sha256": "ef98c41a3116a133cdd5caeab4e3a1cfa50a4c5eeca9d950bf9670d5b2978515",
+  "nro_sha256": {
+    "write-streams": "1cca2efa4ac9518848246476a7f51670acb938b521a51d9e0b557ef5671fe010",
+    "ini-presets": "85d08e913babb78284a9832d73e19ce3ae42f1990aa0c6b2db472ae3f160632a",
+    "target-identity": "4175769003c316b4cf5d0de03cdfaef0799da93061fb65fcc4618f53ae678182",
+    "static-initialization": "730304cded9da76155a781e766708be91c07fcf8c0df1ac8f2eb582108ac489a"
+  },
+  "normal_launch": {
+    "loader_error": 0,
+    "first_entry": "pass",
+    "manager_requested_restart": "pass",
+    "second_entry": "pass",
+    "writable_stream_checks_completed": true,
+    "editable_ini_checks_completed": true,
+    "target_identity_and_scheduler_checks_completed": true
+  },
+  "rejected_launch": {
+    "destructor_order": "pass",
+    "plugin_error": "0x10008",
+    "resident": false,
+    "running": false
+  },
+  "older_runtime": {
+    "sha256": "fdbbeba40b2f04e123e8a2c5f3cd5ae4bdef1ade765ba803ba5b6955fc4e19fa",
+    "plugin_error": "0x10008",
+    "probe_output_present": false
+  },
+  "switch_hardware_verified": false
+}

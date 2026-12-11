@@ -74,9 +74,8 @@ by source-file order. Group mutually dependent members in one state object when
 their construction/destruction ordering matters. No automatic retries occur after
 callback contract violations or a crash.
 
-This facility is an explicit alternative for adapted session state. It does not
-enable compiler-managed global constructors, `atexit`, static-local destructor
-registration, exceptions, stack unwinding or a hosted STL. Ordinary global
-constructor/destructor sections remain rejected. The complete
+Use this facility for objects whose lifetime follows a script run. The
+[resident static initialization profile](../../examples/static-initialization/README.md)
+provides compiler-managed initialization for module-lifetime objects. The complete
 [two-source example](../../examples/session-state/README.md) and
 [verification record](../verification/SESSION-LOCAL1.md) retain the supported scope.

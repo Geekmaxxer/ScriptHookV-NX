@@ -35,6 +35,25 @@ The local callback regression covers sided modifier translation, listener
 restart and cancelling the parked worker. The Eden frontend did not deliver
 distinct Right Alt or Shift events in this session. Focus changes remain open.
 
+## Resident C++ initialization
+
+The same Eden build ran the four verification NROs with Disarm and Footprints.
+The [static initialization example](../../examples/static-initialization/README.md)
+verified GCC constructor priorities across translation units, access to the
+bound plugin heap, and global and function-local static state after a second
+entry scheduled through the plugin manager's Load Now operation. A separate
+launch rejected initialization, ran the registered destructors in reverse
+order, and reported the module as nonresident. The older installed runtime
+rejected the profile before its constructors ran.
+
+The failed-load path calls the audited target SDK's `void` unload routine.
+In the SDK identified by the target profile, the normal path clears the
+loaded state before returning and error branches call the SDK abort handler.
+The loader no longer interprets the unused return register as a status code.
+Published modules retain their resident lifetime.
+
+[Runtime and probe hashes](../../evidence/eden-validation-20261210/static-initialization.json)
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the

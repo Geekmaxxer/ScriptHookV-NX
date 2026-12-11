@@ -12,7 +12,7 @@ from inspect_mod import inspect
 from sd_permissions import stage as stage_sd_access
 
 ROOT = Path(__file__).resolve().parents[1]
-PROJECTS = ('write-streams', 'ini-presets')
+PROJECTS = ('write-streams', 'ini-presets', 'static-initialization')
 
 
 def sha(path):
@@ -29,8 +29,9 @@ def build(output, devkit=None, runtime=None):
     core = json.loads(manifest_path.read_text(encoding='utf-8'))
     if not (core.get('compiled') and core.get('segment_hashes_verified') and
             core.get('module_sha256') == runtime_hash and
-            core.get('source_sha256', {}).get('generated/target_identity.hpp')):
-        raise ValueError('The runtime must match a verified build with target identity support')
+            core.get('source_sha256', {}).get('generated/target_identity.hpp') and
+            core.get('static_initialization_supported') is True):
+        raise ValueError('The runtime must match a verified build with target identity and static initialization support')
     output.mkdir(parents=True)
     stage = output/'KIT'
     plugins = stage/'INSTALL/switch/gtav-scripthook/plugins'
@@ -54,6 +55,8 @@ def build(output, devkit=None, runtime=None):
             artifacts[name]['math_library'] = metadata['math_library']
         if metadata.get('json_runtime_enabled'):
             artifacts[name]['json_library'] = metadata['json_library']
+        if metadata.get('static_initialization_enabled'):
+            artifacts[name]['static_initialization_enabled'] = True
     guide = (ROOT/'examples/service-acceptance/README.md').read_text(encoding='utf-8')
     guide = guide.replace('../../docs/verification/EDEN-VALIDATION.md',
         'https://github.com/Geekmaxxer/ScriptHookV-NX/blob/main/docs/verification/EDEN-VALIDATION.md')

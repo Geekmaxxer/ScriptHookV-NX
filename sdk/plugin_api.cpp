@@ -6,6 +6,9 @@
 #include "plugin_file_mutations.h"
 #include "plugin_resources.h"
 #include "plugin_profile.h"
+#if defined(SHVNX_PLUGIN_STATIC_INIT)
+extern "C" bool shvInitializeStatics();
+#endif
 namespace { const ShvNxProfile* profile; }
 namespace { const ShvNxApi* api; const ShvNxExtensions* extensions; const ShvNxMemory* memory; const ShvNxFiles* files; const ShvNxCatalog* catalog; const ShvNxFileMutations* mutations; const ShvNxResources* resources; }
 extern "C" {
@@ -112,7 +115,12 @@ bool shvBindApi(const ShvNxApi* value) {
     if(!memory)return false;
 #endif
     if(!value||value->size!=sizeof(ShvNxApi)||value->abi!=SHV_NX_PLUGIN_ABI_VERSION||value->caller_abi!=SHV_NX_CALLER_ABI_VERSION||value->runtime_abi!=SHV_NX_RUNTIME_ABI_VERSION)return false;
-    api=value;return true;
+    api=value;
+#if defined(SHVNX_PLUGIN_STATIC_INIT)
+    return shvInitializeStatics();
+#else
+    return true;
+#endif
 }
 bool nativeInvokeContext(uint64_t h,void* c,uint32_t n){return api&&api->invoke(h,c,n);}
 NativeCallStatus getNativeCallStatus(){return api?api->native_status():NativeCall_NotInitialized;}

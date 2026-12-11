@@ -103,7 +103,8 @@ scope; hardware acceptance belongs to the exact tested artifact and configuratio
 - [ ] Complete remaining platform/capacity acceptance for substantial runtime changes.
 - [x] Accept the combined managed session's cancellation, restart and final cleanup on Switch.
 - [ ] Accept broader nested ownership, failure and transition cleanup on Switch.
-- [ ] Define broader global initialization, exception and static-local policies.
+- [x] Support opt-in resident global and static-local initialization.
+- [ ] Define exception and process-exit finalization policy.
 - [x] Validate the instrumented combined workload on the supported Switch.
 - [ ] Complete measured performance, capacity growth and extended combined-workload acceptance.
 

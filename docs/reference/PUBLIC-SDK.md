@@ -153,7 +153,9 @@ handler addresses. Hot unloading/reloading is deliberately unavailable. Images
 and BSS each default to 2 MiB; the current candidate supports independently
 configured extent limits while enforcing the shared accounting budget. The default is sixteen cooperative stacks;
 [optional runtime limits](RUNTIME-LIMITS.md) can change that capacity. Duplicate IDs (case-insensitive), mismatched ABIs, malformed layouts,
-global constructors/destructors and missing entry points are rejected. Mods are
+implicit ELF startup/finalization and missing entry points are rejected.
+The [resident C++ profile](../../examples/static-initialization/README.md)
+runs compiler-managed constructors through the SDK after service binding. Mods are
 trusted executable code; faults or loops inside a plugin cannot be recovered by
 the loader. The runtime borrows a live game script context and must not use
 native WAIT/TERMINATE_THIS_THREAD or assume a separately owned RAGE thread.

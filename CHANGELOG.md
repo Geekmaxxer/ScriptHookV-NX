@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in resident C++ static initialization, including ordered construction and rollback on failed load.
+- Release rejected NRO mappings using the target SDK's unload contract.
 - Preserve keyboard modifier events and reset stale key state after the last listener stops.
 - Provide the PC SDK's cooperative `TERMINATE()` helper and guide Mod Porter users to audited target identity checks.
 

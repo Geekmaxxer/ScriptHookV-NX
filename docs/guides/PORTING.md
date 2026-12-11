@@ -81,7 +81,9 @@ allocation and string functions with `--c-runtime` or NRO project option
 `"c_runtime": true`. Include `shv/xml.h` for the pinned pugixml memory DOM.
 This text/integer subset requires the candidate memory runtime. Add the explicit
 [numeric profile](../verification/PLUGIN-NUMERIC1.md) for decimal float/double conversion and typed
-XML floating values. Stdio, XPath, STL and global constructors remain unsupported.
+XML floating values. Consult [resident C++ initialization](../../examples/static-initialization/README.md)
+for ports with non-trivial global or function-local static objects. XPath and
+hosted STL require separate adaptation.
 
 The [C++ profile](../verification/PLUGIN-CXX1.md), `--cxx-runtime` or `"cxx_runtime": true`, adds
 nothrow scalar/array/aligned objects and explicit fallible vector/string/map

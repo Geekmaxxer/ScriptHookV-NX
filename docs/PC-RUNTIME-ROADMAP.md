@@ -170,7 +170,8 @@ independent versioned service; memory parsing does not remove filesystem limits.
 - [x] Provide explicitly initialized shared C++ session state across source files and entries.
 - [x] Verify per-type/tag ownership, failure cleanup, reentry and recreation after Kill/Load locally.
 - [x] Accept shared session state with publication/catalog checks in one hardware batch.
-- [ ] Define global constructor ordering, exception unwinding and static-local policy.
+- [x] Run opt-in compiler-managed constructors after service binding, with rollback before publication and resident static-local state.
+- [ ] Define exception unwinding and process-exit finalization for ports that require them.
 - [x] Accept the combined managed session's cancellation, restart and final owner cleanup on Switch.
 - [x] Accept two managed children draining before their parent in the Explicit hardware probe.
 - [ ] Accept broader nested failures and transition cleanup on Switch.

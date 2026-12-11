@@ -55,6 +55,10 @@ def inputs(project):
         raise ValueError('json_runtime must be a boolean on an NRO project')
     if data.get('json_runtime',False) and not data.get('c_runtime',False):
         raise ValueError('json_runtime requires c_runtime=true')
+    if 'static_initialization' in data and (type(data['static_initialization']) is not bool or data['kind']!='nro'):
+        raise ValueError('static_initialization must be a boolean on an NRO project')
+    if data.get('static_initialization',False) and not data.get('c_runtime',False):
+        raise ValueError('static_initialization requires c_runtime=true')
     return data, sources, includes
 
 def build_project(project, output, devkit=None, menu_sdk=None, dev_ng=None, reference=None):
@@ -62,7 +66,7 @@ def build_project(project, output, devkit=None, menu_sdk=None, dev_ng=None, refe
         raise FileExistsError('Use a new output directory to preserve prior builds')
     data, sources, includes = inputs(project)
     if data['kind'] == 'nro':
-        build(sources, output, devkit, includes,c_runtime=data.get('c_runtime',False),numeric_runtime=data.get('numeric_runtime',False),cxx_runtime=data.get('cxx_runtime',False),math_runtime=data.get('math_runtime',False),stdio_runtime=data.get('stdio_runtime',False),json_runtime=data.get('json_runtime',False))
+        build(sources, output, devkit, includes,c_runtime=data.get('c_runtime',False),numeric_runtime=data.get('numeric_runtime',False),cxx_runtime=data.get('cxx_runtime',False),math_runtime=data.get('math_runtime',False),stdio_runtime=data.get('stdio_runtime',False),json_runtime=data.get('json_runtime',False),static_initialization=data.get('static_initialization',False))
         shutil.copy2(project, output/'project.json')
         report=json.loads((output/'plugin-build.json').read_text())
         requested=data.get('runtime_limits',{})

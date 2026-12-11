@@ -52,7 +52,7 @@ def toolchain(project, explicit=None):
         except FileNotFoundError:pass
     raise FileNotFoundError('Install devkitA64 and switch-tools, then set DEVKITPRO or pass --devkitpro')
 
-def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runtime=False,cxx_runtime=False,math_runtime=False,stdio_runtime=False,json_runtime=False):
+def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runtime=False,cxx_runtime=False,math_runtime=False,stdio_runtime=False,json_runtime=False,static_initialization=False):
     if type(c_runtime) is not bool:raise ValueError('c_runtime must be true or false')
     if type(numeric_runtime) is not bool:raise ValueError('numeric_runtime must be true or false')
     if numeric_runtime and not c_runtime:raise ValueError('numeric_runtime requires c_runtime=true')
@@ -64,6 +64,8 @@ def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runti
     if stdio_runtime and not c_runtime:raise ValueError('stdio_runtime requires c_runtime=true')
     if type(json_runtime) is not bool:raise ValueError('json_runtime must be true or false')
     if json_runtime and not c_runtime:raise ValueError('json_runtime requires c_runtime=true')
+    if type(static_initialization) is not bool:raise ValueError('static_initialization must be true or false')
+    if static_initialization and not c_runtime:raise ValueError('static_initialization requires c_runtime=true')
     project=Path(__file__).resolve().parents[1]
     output=Path(output).resolve()
     if any(output.resolve().is_relative_to(project/folder) for folder in ('include','sdk')):
@@ -100,6 +102,9 @@ def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runti
     # linkage, and builtins, exceptions, RTTI and implicit startup stay disabled.
     if math_runtime:flags+=['-DSHVNX_PLUGIN_MATH_RUNTIME=1','-fstack-usage','-fno-freestanding','-fno-builtin']
     units=[output/'sdk/plugin_api.cpp',output/'sdk/plugin_start.s']
+    if static_initialization:
+        flags+=['-DSHVNX_PLUGIN_STATIC_INIT=1','-fuse-cxa-atexit']
+        units.append(output/'sdk/plugin_static_init.cpp')
     if c_runtime:units.extend(output/'sdk'/name for name in ('plugin_crt.cpp','plugin_parse.cpp','plugin_format.cpp'))
     if cxx_runtime:units.append(output/'sdk/plugin_cxx.cpp')
     if stdio_runtime:units.append(output/'sdk/plugin_stdio.cpp')
@@ -121,7 +126,10 @@ def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runti
     elf=output/'plugin.elf'
     discard_unused=['-Wl,--gc-sections'] if c_runtime else []
     libraries=[str(math_archive)] if math_archive else []
-    subprocess.run([str(compiler),*flags,'-nostdlib','-nostartfiles','-shared',*objects,*libraries,'-Wl,-T,'+str(output/'sdk/plugin_link.ld'),'-Wl,-Bsymbolic,-z,defs,--build-id=sha1,--hash-style=both',*discard_unused,'-o',str(elf)],check=True,cwd=output)
+    linker_scripts=['-Wl,-T,'+str(output/'sdk/plugin_link.ld')]
+    if static_initialization:
+        linker_scripts.insert(0,'-Wl,-T,'+str(output/'sdk/plugin_static_init.ld'))
+    subprocess.run([str(compiler),*flags,'-nostdlib','-nostartfiles','-shared',*objects,*libraries,*linker_scripts,'-Wl,-Bsymbolic,-z,defs,--build-id=sha1,--hash-style=both',*discard_unused,'-o',str(elf)],check=True,cwd=output)
     if math_archive and hashlib.sha256(math_archive.read_bytes()).hexdigest()!=math_archive_hash:
         raise ValueError('The selected libm archive changed during compilation; use a stable toolchain')
     nro=output/'plugin.nro';subprocess.run([str(elf2nro),str(elf),str(nro)],check=True)
@@ -142,6 +150,7 @@ def build(sources,output,devkit=None,includes=None,c_runtime=False,numeric_runti
     report['math_runtime_enabled']=math_runtime
     report['stdio_runtime_enabled']=stdio_runtime
     report['json_runtime_enabled']=json_runtime
+    if static_initialization:report['static_initialization_enabled']=True
     if json_runtime:report['json_library']=json.loads((output/'sdk/third_party/yyjson/provenance.json').read_text())
     if stdio_runtime:report['stdio_contract']='Namespaced read/write/update/append byte streams; output requires optional resize; owned cleanup; no retained OS handles'
     if math_archive:
@@ -169,4 +178,5 @@ if __name__=='__main__':
     p.add_argument('--math-runtime',action='store_true',help='Link toolchain libm and per-plugin errno (requires --c-runtime)')
     p.add_argument('--stdio-runtime',action='store_true',help='Link namespaced C streams (requires --c-runtime; output also requires runtime resize)')
     p.add_argument('--json-runtime',action='store_true',help='Link pinned JSON parsing/writing (requires --c-runtime)')
-    a=p.parse_args();build([s.resolve() for s in a.source],a.output.resolve(),a.devkitpro,a.include,a.c_runtime,a.numeric_runtime,a.cxx_runtime,a.math_runtime,a.stdio_runtime,a.json_runtime)
+    p.add_argument('--static-initialization',action='store_true',help='Enable resident C++ static initialization (requires --c-runtime and a matching runtime)')
+    a=p.parse_args();build([s.resolve() for s in a.source],a.output.resolve(),a.devkitpro,a.include,a.c_runtime,a.numeric_runtime,a.cxx_runtime,a.math_runtime,a.stdio_runtime,a.json_runtime,a.static_initialization)

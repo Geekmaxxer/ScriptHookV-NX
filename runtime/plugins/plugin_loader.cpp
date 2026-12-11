@@ -33,6 +33,7 @@ struct alignas(8) Plugin {
     ShvNxResources resources;
     ShvNxProfile profile;
     ScriptFunction run,cleanup;
+    ShvNxResourceCleanup finish_static_initialization;
     SlotStore<ScriptFunction,16> additional;
     uint32_t additional_count;
     uint32_t cleanup_calls,cleanup_failures;
@@ -163,7 +164,12 @@ void discard(Plugin& p){
     const bool drained=PluginResources::Drain(&p);p.stopping=stopping;
     if(!drained&&PluginResources::Count(&p))return;
     if(!PluginHeap::Discard(&p))return;
-    if(p.loaded){const auto rc=sdk_call<uint32_t(*)(void*)>(binding::ro_unload)(p.module);if(rc)return;p.loaded=false;}
+    if(p.loaded){
+        // The target SDK completes the unload or aborts. It has no Result return.
+        sdk_call<void(*)(void*)>(binding::ro_unload)(p.module);
+        p.loaded=false;
+        p.data_directory_ready=false;
+    }
     if(p.registered){sdk_call<void(*)(void*)>(binding::ro_unregister)(p.registration);p.registered=false;}
     free_pages(p.nrr,4096);free_pages(p.bss,p.bss_bytes);free_pages(p.image,p.image_bytes);
 }
@@ -255,7 +261,7 @@ bool draw_texture(void* token,const ShvNxTextureDraw* draw){
 }
 bool register_native(void* token,uint64_t hash,NativeHandler handler){
     auto* p=static_cast<Plugin*>(token);
-    if(!own(p)||!hash||!code(*p,reinterpret_cast<uintptr_t>(handler)))return false;
+    if(!own(p)||p->stopping||!hash||!code(*p,reinterpret_cast<uintptr_t>(handler)))return false;
     if(p->active)return NativeTable::RegisterCustom(hash,handler);
     if(NativeTable::GetHandler(hash))return false;
     for(uint32_t i=0;i<p->pending_count;++i)if(p->pending[i].hash==hash)return p->pending[i].handler==handler;
@@ -423,7 +429,12 @@ ShvNxFileStatus catalog_list(void* token, const char* name, uint32_t offset,
 }
 void fail(Plugin& p,uint32_t reason){
     stop_scripts(p);PluginCallbacks::Forget(&p);PluginTextures::Stop(&p);
-    const bool stopping=p.stopping;p.stopping=true;(void)PluginResources::Drain(&p);p.stopping=stopping;
+    const bool stopping=p.stopping;p.stopping=true;
+    if(p.finish_static_initialization){
+        if(!ScriptManager::RunResourceCleanup(p.finish_static_initialization,nullptr))++p.cleanup_failures;
+        p.finish_static_initialization=nullptr;
+    }
+    (void)PluginResources::Drain(&p);p.stopping=stopping;
     p.error=reason;discard(p);
 }
 void load(Plugin& p){
@@ -553,7 +564,7 @@ void load(Plugin& p){
         if(!NativeInvoker::CanYield()){NativeInvoker::AbandonCalls();fail(p,0x1001b);return;}
     }
     uint64_t capabilities=SHV_NX_CAP_MULTIPLE_SCRIPTS|SHV_NX_CAP_CONTROL_CALLBACKS|SHV_NX_CAP_RENDER_CALLBACKS|SHV_NX_CAP_PLUGIN_MEMORY|
-        SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
+        SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS|SHV_NX_CAP_STATIC_INITIALIZATION;
     if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
     if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS;
     p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
@@ -566,6 +577,17 @@ void load(Plugin& p){
         }
         if(!NativeInvoker::CanYield()){NativeInvoker::AbandonCalls();fail(p,0x1001b);return;}
     }
+    uintptr_t finish_static=0, check_static=0;
+    const auto resolve=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol);
+    const bool has_finish=!resolve(&finish_static,p.module,"shvPluginFinishStaticInitialization")&&finish_static;
+    const bool has_check=!resolve(&check_static,p.module,"shvPluginStaticInitializationSucceeded")&&check_static;
+    if(has_finish!=has_check||(has_finish&&(!code(p,finish_static)||!code(p,check_static)))){fail(p,0x10006);return;}
+    if(has_finish)p.finish_static_initialization=reinterpret_cast<ShvNxResourceCleanup>(finish_static);
+    uintptr_t stop=0;
+    if(!resolve(&stop,p.module,"shvPluginStop")&&stop){
+        if(!code(p,stop)){fail(p,0x10006);return;}
+        p.cleanup=reinterpret_cast<ScriptFunction>(stop);
+    }else p.cleanup=nullptr;
     p.step=5;
     // Stage custom handlers until initialization succeeds. A failed initializer
     // cannot publish a dangling callback into any script's native table.
@@ -575,7 +597,9 @@ void load(Plugin& p){
     if(!NativeInvoker::CanYield()){
         NativeInvoker::AbandonCalls();fail(p,0x1001b);return;
     }
-    if(!initialized){fail(p,0x10008);return;}
+    const bool static_ready=!has_check||reinterpret_cast<bool(*)()>(check_static)();
+    if(!NativeInvoker::CanYield()){NativeInvoker::AbandonCalls();fail(p,0x1001b);return;}
+    if(!initialized||!static_ready){fail(p,0x10008);return;}
     for(uint32_t i=0;i<p.additional_count;++i){
         if(!reservation.extra.Ensure(reservation.count)){fail(p,0x10002);return;}
         const auto token=ScriptManager::ReserveSlot();
@@ -589,13 +613,16 @@ void load(Plugin& p){
     if(p.pending_count)p.published=true;
     for(uint32_t i=0;i<p.pending_count;++i)if(!NativeTable::RegisterCustom(p.pending[i].hash,p.pending[i].handler)){fail(p,0x1000e);return;}
     p.run=descriptor->run;
-    uintptr_t stop=0;
-    // Missing optional export is normal for existing ABI 1 plugins.
-    const auto stop_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&stop,p.module,"shvPluginStop");
-    if(!stop_result&&stop){if(!code(p,stop)){fail(p,0x10006);return;}p.cleanup=reinterpret_cast<ScriptFunction>(stop);}
     p.step=6;if(!ScriptManager::CommitReserved(reservation.token,p.run)){fail(p,0x10009);return;}
     for(uint32_t i=0;i<p.additional_count;++i)if(!ScriptManager::CommitReserved(reservation.extra[i],p.additional[i])){
         fail(p,0x10009);return;
+    }
+    if(p.finish_static_initialization){
+        uint8_t committed=1;
+        if(!ScriptManager::RunResourceCleanup(p.finish_static_initialization,&committed)){
+            p.finish_static_initialization=nullptr;fail(p,0x10008);return;
+        }
+        p.finish_static_initialization=nullptr;
     }
     p.active=true;PluginCallbacks::Enable(&p,true);p.loaded_policy=p.policy;p.step=7;
 }
