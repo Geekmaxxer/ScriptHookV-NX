@@ -198,13 +198,26 @@ int id=createTexture("badge.png"); // zero on failure
 drawTexture(id,0,0,0, .10f,.10f, .5f,.5f, .8f,.2f, 0.f,1.f, 1.f,1.f,1.f,1.f);
 ```
 
-Assets live at `switch/gtav-scripthook/assets/<plugin-id>/<filename>`.
-Only flat ASCII filenames up to 63 characters are accepted. Use PNG images up
+Use a [relative asset path](DIRECTORY-CATALOG.md#read-only-assets) such as
+`skins/default/panel.png`. Both slash styles share the same cache entry.
+Older runtimes support flat names only. Use PNG images up
 to 1024x1024 and 4 MiB encoded size. PNG CRCs and dimensions are checked;
 decoding uses stb_image with bounded allocation. Images are converted to the
 target SGA pixel format. Console testing confirmed colours and smooth rotation;
 alpha blending has local coverage but still needs a separate console check.
 Load once outside callbacks. A missing file returns zero without drawing.
+
+When `SHV_NX_CAP_TEXTURE_INFO` is set, query an uploaded image without reading
+or decoding the PNG again. A failed query leaves the output unchanged. The ID
+must belong to the calling plugin.
+
+```cpp
+ShvNxTextureInfo info{};
+if (scriptGetTextureInfo(id, &info, sizeof(info))) {
+    // width and height are pixels. encoded_bytes is the PNG length.
+    // charged_bytes is the runtime budget reservation for this image.
+}
+```
 
 `drawTexture` accepts texture ID, instance index (0..63), layer, duration in
 milliseconds, normalized width/height, anchor, position, rotation in turns,
@@ -213,8 +226,7 @@ Positive duration persists until expiry or stop. Reusing an ID/index updates
 that instance; layers sort ascending. `drawTextureChecked` accepts the equivalent
 `ShvNxTextureDraw` structure and returns whether it was queued.
 
-The growing-texture candidate admits stable cache records as needed rather than
-enforcing the former 16-per-plugin/64-overall limits. Sixteen records are inline;
+The texture cache grows on demand. Sixteen records are inline and
 additional pages hold 32 records each. Their page-aligned storage, decode buffers
 and conservatively charged GPU resources share the configured plugin budget
 (8 MiB by default). Positive signed texture IDs, available memory and allocation
@@ -233,9 +245,9 @@ Completed and expired instances return their slots to the queue. Queue
 admission and rendering are separate: the engine can decline a draw when
 its shared HUD rectangle buffer fills.
 Cached textures stay resident until GTA exits; repeated creates and restarts
-reuse them. Kill removes queued draws, not cached GPU resources. To replace an
-image file during testing, restart GTA. Rendering stops submitting sprites when
-the target's HUD rectangle buffer is full.
+reuse them. A stop request immediately disables further callbacks and removes
+queued draws for that plugin. Script cleanup follows at the next loader boundary.
+Restart GTA to replace a cached image.
 
 Loader reports contain global and per-plugin `textures_cached` counts,
 per-plugin `texture_memory_bytes`, and global `texture_metadata_bytes` for the

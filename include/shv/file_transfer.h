@@ -1,5 +1,5 @@
 #pragma once
-#include "../plugin_files.h"
+#include "../plugin_catalog.h"
 #include "../plugin_memory.h"
 
 namespace ScriptHook::Data {
@@ -32,14 +32,16 @@ public:
     FileReadTask(const FileReadTask&) = delete;
     FileReadTask& operator=(const FileReadTask&) = delete;
 
-    bool Begin(const char* path, uint64_t maximum, size_t chunk = 16384) noexcept {
+    bool Begin(const char* path, uint64_t maximum, size_t chunk = 16384,
+               ReadSource source = ReadSource::Settings) noexcept {
         if (state_ != TransferState::Idle) return false;
         if (!TransferDetail::CopyPath(path,path_) || maximum > SHV_NX_FILE_MAX_BYTES ||
                 !chunk || chunk > SHV_NX_FILE_MAX_CHUNK)
             return Fail(TransferError::InvalidArgument,ShvNxFile_InvalidArgument);
-        if (!scriptFilesAvailable() || !scriptMemoryAvailable())
-            return Fail(TransferError::Unavailable,ShvNxFile_Unavailable);
-        const auto status = scriptFileSize(path_,&bytes_);
+        source_ = source;
+        if (!(source_ == ReadSource::Assets ? scriptAssetsAvailable() : scriptFilesAvailable()) ||
+                !scriptMemoryAvailable()) return Fail(TransferError::Unavailable,ShvNxFile_Unavailable);
+        const auto status = SizeOf(&bytes_);
         if (status != ShvNxFile_Ok) return Fail(TransferError::FileError,status);
         if (bytes_ > maximum || bytes_ >= SIZE_MAX)
             return Fail(TransferError::LimitExceeded,ShvNxFile_OutOfRange);
@@ -56,13 +58,14 @@ public:
         if (offset_ < bytes_) {
             const size_t wanted = bytes_-offset_ < chunk_ ? size_t(bytes_-offset_) : chunk_;
             size_t received = 0;
-            const auto status = scriptFileReadAt(path_,offset_,buffer_+offset_,wanted,&received);
+            const auto read = source_ == ReadSource::Assets ? scriptAssetReadAt : scriptFileReadAt;
+            const auto status = read(path_,offset_,buffer_+offset_,wanted,&received);
             if (status != ShvNxFile_Ok) (void)Fail(TransferError::FileError,status);
             else if (received != wanted) (void)Fail(TransferError::Incomplete,ShvNxFile_IncompleteRead);
             else offset_ += received;
         } else {
             uint64_t current = 0;
-            const auto status = scriptFileSize(path_,&current);
+            const auto status = SizeOf(&current);
             if (status != ShvNxFile_Ok) (void)Fail(TransferError::FileError,status);
             else if (current != bytes_) (void)Fail(TransferError::SizeChanged,ShvNxFile_VerificationFailed);
             else state_ = TransferState::Complete;
@@ -95,6 +98,10 @@ public:
 
 private:
     char path_[SHV_NX_FILE_MAX_PATH+1]{};
+    ReadSource source_ = ReadSource::Settings;
+    ShvNxFileStatus SizeOf(uint64_t* bytes) const noexcept {
+        return source_ == ReadSource::Assets ? scriptAssetSize(path_, bytes) : scriptFileSize(path_, bytes);
+    }
     uint8_t* buffer_ = nullptr;
     uint64_t bytes_ = 0, offset_ = 0;
     size_t chunk_ = 0;

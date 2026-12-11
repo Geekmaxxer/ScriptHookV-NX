@@ -260,10 +260,23 @@ bool register_script(void* token,ScriptFunction function){
     if(p->active&&!ScriptManager::Register(function))return false;
     p->additional[p->additional_count++]=function;return true;
 }
+void queue_stop(Plugin& p) {
+    // An entry may request a stop between input and rendering, or during
+    // callback dispatch. Suppress later callbacks and draws in this frame.
+    // Script cancellation and cleanup still run at the next loader boundary.
+    p.kill_queued = true;
+    PluginCallbacks::Enable(&p, false);
+    PluginTextures::Stop(&p);
+    reported = false;
+}
 bool unregister_script(void* token,ScriptFunction function){
     auto* p=static_cast<Plugin*>(token);
     if(!own(p))return false;
-    if(!function){if(p->stopping)return false;p->kill_queued=true;reported=false;return true;}
+    if (!function) {
+        if (p->stopping) return false;
+        queue_stop(*p);
+        return true;
+    }
     if(function==p->run){ScriptManager::Unregister(function);return true;}
     for(uint32_t i=0;i<p->additional_count;++i)if(p->additional[i]==function){
         ScriptManager::Unregister(function);
@@ -284,9 +297,50 @@ bool callback(void* token,uint32_t kind,uintptr_t function,uint32_t group,uint32
     if(result&&!p->active)PluginCallbacks::Enable(p,false);
     return result;
 }
+enum class Root { Settings, Assets };
+
+bool bounded_data_path(Plugin& p, const char* name, char (&out)[128], Root root) {
+    static_assert(sizeof("settings/") - 1 + 31 + 1 + SHV_NX_FILE_MAX_PATH < sizeof(out));
+    if (!name) return false;
+    size_t at = 0;
+    const char* prefix = root == Root::Assets ? "assets/" : "settings/";
+    while (*prefix) out[at++] = *prefix++;
+    for (const char* id = p.id; *id; ++id) out[at++] = *id;
+    out[at++] = '/';
+    size_t component = 0;
+    unsigned components = 1;
+    char previous = 0;
+    for (size_t i = 0; i <= SHV_NX_FILE_MAX_PATH; ++i) {
+        char c = 0;
+        if (!Memory::Read(reinterpret_cast<uintptr_t>(name) + i, c)) return false;
+        if (!c) { out[at] = 0; return component && previous != '.'; }
+        if (i == SHV_NX_FILE_MAX_PATH) return false;
+        if (root == Root::Assets && c == '\\') c = '/';
+        if (c == '/') {
+            if (!component || component > 31 || previous == '.' || ++components > 4) return false;
+            component = 0;
+        } else {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
+            // Preserve 63-byte leaf names accepted by the original texture API.
+            const size_t limit = root == Root::Assets ? 63 : 31;
+            if (++component > limit || (c == '.' && (component == 1 || previous == '.'))) return false;
+        }
+        out[at++] = c;
+        previous = c;
+    }
+    return false;
+}
 int create_texture(void* token,const char* name){
     auto* p=static_cast<Plugin*>(token);
-    return own(p)&&!p->stopping&&!p->kill_queued&&!(p->active&&(p->stopped||p->cleanup_done))&&basename(name,64,true)?PluginTextures::Create(p,p->id,name):0;
+    char path[128]{};
+    if (!own(p) || p->stopping || p->kill_queued || (p->active && (p->stopped || p->cleanup_done)) ||
+        !bounded_data_path(*p, name, path, Root::Assets)) return 0;
+    return PluginTextures::Create(p, path, path + sizeof("assets/") + length(p->id));
+}
+bool texture_info(void* token, int id, ShvNxTextureInfo* info, uint32_t bytes) {
+    return own(static_cast<Plugin*>(token)) && bytes == sizeof(*info) &&
+        Memory::IsWritable(reinterpret_cast<uintptr_t>(info), bytes) && PluginTextures::Info(token, id, *info);
 }
 bool draw_texture(void* token,const ShvNxTextureDraw* draw){
     auto* p=static_cast<Plugin*>(token);
@@ -325,66 +379,40 @@ bool read_data(void* token,const char* name,void* data,size_t bytes,size_t* got)
     *got=0;if(!bytes||!Memory::IsWritable(reinterpret_cast<uintptr_t>(data),bytes))return false;
     Storage disk;return prepare_data(*p,disk,path)&&disk.Read(path,data,bytes,*got);
 }
-bool bounded_data_path(Plugin& p, const char* name, char (&out)[128]) {
-    if (!name) return false;
-    size_t at = 0;
-    const char* prefix = "settings/";
-    while (*prefix) out[at++] = *prefix++;
-    for (const char* id = p.id; *id; ++id) out[at++] = *id;
-    out[at++] = '/';
-    size_t component = 0;
-    unsigned components = 1;
-    char previous = 0;
-    for (size_t i = 0; i <= SHV_NX_FILE_MAX_PATH; ++i) {
-        char c = 0;
-        if (!Memory::Read(reinterpret_cast<uintptr_t>(name) + i, c)) return false;
-        if (!c) { out[at] = 0; return component && previous != '.'; }
-        if (i == SHV_NX_FILE_MAX_PATH) return false;
-        if (c == '/') {
-            if (!component || previous == '.' || ++components > 4) return false;
-            component = 0;
-        } else {
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.')) return false;
-            if (++component > 31 || (c == '.' && (component == 1 || previous == '.'))) return false;
-        }
-        out[at++] = c;
-        previous = c;
-    }
-    return false;
-}
-ShvNxFileStatus file_owner(void* token, const char* name, char (&path)[128]) {
+ShvNxFileStatus file_owner(void* token, const char* name, char (&path)[128], Root root = Root::Settings) {
     auto* p = static_cast<Plugin*>(token);
     if (!own(p)) return ShvNxFile_WrongOwner;
-    return bounded_data_path(*p, name, path) ? ShvNxFile_Ok : ShvNxFile_InvalidArgument;
+    return bounded_data_path(*p, name, path, root) ? ShvNxFile_Ok : ShvNxFile_InvalidArgument;
 }
 bool file_root(Plugin& p, Storage& disk) {
     char path[128]{};
     filename(path, "settings/", p.id);
     return disk.mounted && disk.DirectoryChecked(path);
 }
+template<Root root>
 ShvNxFileStatus file_size(void* token, const char* name, uint64_t* bytes) {
     if (!Memory::IsWritable(reinterpret_cast<uintptr_t>(bytes), sizeof(*bytes))) return ShvNxFile_InvalidArgument;
     *bytes = 0;
     char path[128]{};
-    const auto status = file_owner(token, name, path);
+    const auto status = file_owner(token, name, path, root);
     if (status != ShvNxFile_Ok) return status;
     Storage disk;
-    if (!file_root(*static_cast<Plugin*>(token), disk)) return ShvNxFile_IoError;
+    if (root == Root::Settings && !file_root(*static_cast<Plugin*>(token), disk)) return ShvNxFile_IoError;
     size_t size = 0;
     if (!disk.Size(path, size)) return disk.error == 0x202 ? ShvNxFile_NotFound : ShvNxFile_IoError;
     if (size > SHV_NX_FILE_MAX_BYTES) return ShvNxFile_OutOfRange;
     *bytes = size;
     return ShvNxFile_Ok;
 }
+template<Root root>
 ShvNxFileStatus file_read(void* token, const char* name, uint64_t offset, void* out, size_t capacity, size_t* bytes) {
     if (!Memory::IsWritable(reinterpret_cast<uintptr_t>(bytes), sizeof(*bytes))) return ShvNxFile_InvalidArgument;
     *bytes = 0;
     char path[128]{};
-    const auto status = file_owner(token, name, path);
+    const auto status = file_owner(token, name, path, root);
     if (status != ShvNxFile_Ok) return status;
     Storage disk;
-    if (!file_root(*static_cast<Plugin*>(token), disk)) return ShvNxFile_IoError;
+    if (root == Root::Settings && !file_root(*static_cast<Plugin*>(token), disk)) return ShvNxFile_IoError;
     return disk.ReadRange(path, offset, out, capacity, *bytes);
 }
 ShvNxFileStatus file_write(void* token, const char* name, uint64_t offset, const void* data, size_t bytes) {
@@ -439,6 +467,7 @@ ShvNxFileStatus file_delete(void* token, const char* name) {
     if (!file_root(*static_cast<Plugin*>(token), disk)) return ShvNxFile_IoError;
     return disk.DeleteBounded(path);
 }
+template<Root root>
 ShvNxFileStatus catalog_list(void* token, const char* name, uint32_t offset,
     ShvNxDirectoryEntry* entries, uint32_t capacity, ShvNxDirectoryPage* page) {
     if (!Memory::IsWritable(reinterpret_cast<uintptr_t>(page), sizeof(*page))) return ShvNxFile_InvalidArgument;
@@ -454,10 +483,10 @@ ShvNxFileStatus catalog_list(void* token, const char* name, uint32_t offset,
     char first = 0;
     if (!name || !Memory::Read(reinterpret_cast<uintptr_t>(name), first)) return ShvNxFile_InvalidArgument;
     char path[128]{};
-    if (!first) filename(path, "settings/", p->id);
-    else if (!bounded_data_path(*p, name, path)) return ShvNxFile_InvalidArgument;
+    if (!first) filename(path, root == Root::Assets ? "assets/" : "settings/", p->id);
+    else if (!bounded_data_path(*p, name, path, root)) return ShvNxFile_InvalidArgument;
     Storage disk;
-    if (!file_root(*p, disk)) return ShvNxFile_IoError;
+    if (root == Root::Settings && !file_root(*p, disk)) return ShvNxFile_IoError;
     return disk.CatalogPage(path, offset, entries, capacity, *page);
 }
 void fail(Plugin& p,uint32_t reason){
@@ -548,8 +577,9 @@ void load(Plugin& p){
         ::nativeInvokeContext,::getNativeCallStatus,::getLastNativeHash,::nativeIsAvailable,::scriptWait,register_native,write_data,read_data,
         ::nativeInit,::nativePush64,::nativeCall,::nativeGetCallContext,::nativeCallChecked,::getNativeHandler};
     p.memory={sizeof(ShvNxMemory),SHV_NX_MEMORY_ABI_VERSION,heap_allocate,heap_reallocate,heap_free,heap_size,heap_stats,heap_trim};
-    p.files={sizeof(ShvNxFiles),SHV_NX_FILES_ABI_VERSION,file_size,file_read,file_write,file_create,file_directory};
-    p.catalog={sizeof(ShvNxCatalog),SHV_NX_CATALOG_ABI_VERSION,catalog_list};
+    p.files={sizeof(ShvNxFiles),SHV_NX_FILES_ABI_VERSION,file_size<Root::Settings>,file_read<Root::Settings>,file_write,file_create,file_directory};
+    p.catalog={sizeof(ShvNxCatalog),SHV_NX_CATALOG_ABI_VERSION,catalog_list<Root::Settings>,
+        file_size<Root::Assets>,file_read<Root::Assets>,catalog_list<Root::Assets>};
     p.mutations={sizeof(ShvNxFileMutations),SHV_NX_FILE_MUTATIONS_ABI_VERSION,file_rename,file_delete,file_resize};
     p.resources={sizeof(ShvNxResources),SHV_NX_RESOURCES_ABI_VERSION,resource_register,resource_release,resource_forget,resource_active,resource_pinned,resource_count};
     p.profile={sizeof(ShvNxProfile),SHV_NX_PROFILE_ABI_VERSION,profile_get};
@@ -603,13 +633,13 @@ void load(Plugin& p){
     }
     uint64_t capabilities=SHV_NX_CAP_MULTIPLE_SCRIPTS|SHV_NX_CAP_CONTROL_CALLBACKS|SHV_NX_CAP_RENDER_CALLBACKS|SHV_NX_CAP_PLUGIN_MEMORY|
         SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS|SHV_NX_CAP_STATIC_INITIALIZATION;
-    if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
+    if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES|SHV_NX_CAP_TEXTURE_INFO;
     if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS|SHV_NX_CAP_KEYBOARD_POLLING;
     if(PluginModels::Supported())capabilities|=SHV_NX_CAP_MODEL_LEASES;
     if((capabilities&SHV_NX_CAP_MODEL_LEASES)&&PluginObjects::Supported())capabilities|=SHV_NX_CAP_LOCAL_OBJECTS;
     p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
         target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info,key_state,
-        request_model,model_status,release_model,create_object,object_handle,delete_object};
+        request_model,model_status,release_model,create_object,object_handle,delete_object,texture_info};
     uintptr_t bind_extensions=0;
     const auto extensions_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&bind_extensions,p.module,"shvPluginBindExtensions");
     if(!extensions_result&&bind_extensions){
@@ -665,7 +695,7 @@ void load(Plugin& p){
         }
         p.finish_static_initialization=nullptr;
     }
-    p.active=true;PluginCallbacks::Enable(&p,true);p.loaded_policy=p.policy;p.step=7;
+    p.active=true;PluginCallbacks::Enable(&p,!p.kill_queued);p.loaded_policy=p.policy;p.step=7;
 }
 bool better(const Candidate& a,const Candidate& b){
     if(a.policy!=b.policy)return a.policy>b.policy;
@@ -959,7 +989,9 @@ bool PluginLoader::Kill(uint32_t idx){
     if(idx>=count)return reject(0x10012);
     if(plugins[idx].stopping)return reject(0x10013);
     if(!IsRunning(idx))return reject(0x1001c);
-    plugins[idx].kill_queued=true;reported=false;last_action_error=0;return true;
+    queue_stop(plugins[idx]);
+    last_action_error = 0;
+    return true;
 }
 bool PluginLoader::RescanAndReload(){
     if(!own_thread())return reject(0x10013);

@@ -60,12 +60,26 @@ ShvNxFileStatus scriptFileResize(const char* path, uint64_t bytes) {
     return scriptFileResizeAvailable() ? mutations->resize_file(api->plugin, path, bytes) : ShvNxFile_Unavailable;
 }
 SHV_NX_API bool shvPluginBindCatalog(const ShvNxCatalog* value) {
-    if (!value || value->abi != SHV_NX_CATALOG_ABI_VERSION || value->size < sizeof(ShvNxCatalog) || !value->list)
+    if (!value || value->abi != SHV_NX_CATALOG_ABI_VERSION || value->size < offsetof(ShvNxCatalog, asset_size) || !value->list)
         return false;
     catalog = value;
     return true;
 }
 bool scriptCatalogAvailable() { return api && catalog; }
+bool scriptAssetsAvailable() {
+    return scriptCatalogAvailable() && catalog->size >= sizeof(ShvNxCatalog) &&
+        catalog->asset_size && catalog->asset_read && catalog->asset_list;
+}
+ShvNxFileStatus scriptAssetSize(const char* path, uint64_t* bytes) {
+    return scriptAssetsAvailable() ? catalog->asset_size(api->plugin, path, bytes) : ShvNxFile_Unavailable;
+}
+ShvNxFileStatus scriptAssetReadAt(const char* path, uint64_t offset, void* out, size_t capacity, size_t* bytes) {
+    return scriptAssetsAvailable() ? catalog->asset_read(api->plugin, path, offset, out, capacity, bytes) : ShvNxFile_Unavailable;
+}
+ShvNxFileStatus scriptAssetList(const char* path, uint32_t offset,
+    ShvNxDirectoryEntry* entries, uint32_t capacity, ShvNxDirectoryPage* page) {
+    return scriptAssetsAvailable() ? catalog->asset_list(api->plugin, path, offset, entries, capacity, page) : ShvNxFile_Unavailable;
+}
 ShvNxFileStatus scriptDirectoryList(const char* path, uint32_t offset,
     ShvNxDirectoryEntry* entries, uint32_t capacity, ShvNxDirectoryPage* page) {
     return api && catalog ? catalog->list(api->plugin, path, offset, entries, capacity, page) : ShvNxFile_Unavailable;
@@ -153,8 +167,12 @@ bool HasModelLeases() {
         (extensions->capabilities & SHV_NX_CAP_MODEL_LEASES) &&
         extensions->request_model && extensions->model_status && extensions->release_model;
 }
+bool HasTextureInfo() {
+    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+        (extensions->capabilities & SHV_NX_CAP_TEXTURE_INFO) && extensions->texture_info;
+}
 bool HasLocalObjects() {
-    return HasModelLeases() && extensions->size >= sizeof(ShvNxExtensions) &&
+    return HasModelLeases() && extensions->size >= offsetof(ShvNxExtensions, texture_info) &&
         (extensions->capabilities & SHV_NX_CAP_LOCAL_OBJECTS) &&
         extensions->create_object && extensions->object_handle && extensions->delete_object;
 }
@@ -167,6 +185,7 @@ uint64_t getScriptHookCapabilities(){
     if (!HasKeyboardPolling()) capabilities &= ~SHV_NX_CAP_KEYBOARD_POLLING;
     if (!HasModelLeases()) capabilities &= ~SHV_NX_CAP_MODEL_LEASES;
     if (!HasLocalObjects()) capabilities &= ~SHV_NX_CAP_LOCAL_OBJECTS;
+    if (!HasTextureInfo()) capabilities &= ~SHV_NX_CAP_TEXTURE_INFO;
     return capabilities;
 }
 bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes) {
@@ -217,6 +236,9 @@ Object scriptLocalObjectHandle(ShvNxLocalObject object) {
 }
 bool scriptDeleteLocalObject(ShvNxLocalObject object) {
     return api && HasLocalObjects() && extensions->delete_object(api->plugin, object);
+}
+bool scriptGetTextureInfo(int id, ShvNxTextureInfo* info, uint32_t bytes) {
+    return api && HasTextureInfo() && extensions->texture_info(api->plugin, id, info, bytes);
 }
 int createTexture(const char* file){return api&&extensions?extensions->create_texture(api->plugin,file):0;}
 bool drawTextureChecked(const ShvNxTextureDraw* d){return api&&extensions&&extensions->draw_texture(api->plugin,d);}

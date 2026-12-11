@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import shutil
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -19,6 +21,31 @@ from report_summary import summarize
 from runtime_limits import definitions, build_defaults, render, validate, module_requirements, HEADER
 
 class PortableTests(unittest.TestCase):
+    def test_speedometer_skin(self):
+        generator = Path(__file__).resolve().parents[1] / 'examples/speedometer/create_skin.py'
+        sizes = {f'{n}.png': (48, 80) for n in range(10)}
+        sizes.update({'panel.png': (320, 112), 'kmh.png': (92, 28), 'mph.png': (68, 28)})
+        with tempfile.TemporaryDirectory() as name:
+            def generate(path, check=True):
+                return subprocess.run([sys.executable, generator, '--output', path],
+                                      capture_output=True, check=check)
+
+            first, second = Path(name) / 'first', Path(name) / 'second'
+            generate(first)
+            generate(second)
+            self.assertEqual({f.name for f in first.iterdir()}, set(sizes) | {'layout.ini'})
+            self.assertEqual(len({f.read_bytes() for f in first.glob('*.png')}), len(sizes))
+            for file, size in sizes.items():
+                data = (first / file).read_bytes()
+                self.assertEqual(data, (second / file).read_bytes())
+                self.assertEqual(data[:8], b'\x89PNG\r\n\x1a\n')
+                self.assertEqual(struct.unpack_from('>IIBB', data, 16), (*size, 8, 6))
+            config = first / 'layout.ini'
+            self.assertIn('vehicle_only=false', config.read_text())
+            config.write_text('custom')
+            self.assertNotEqual(generate(first, check=False).returncode, 0)
+            self.assertEqual(config.read_text(), 'custom')
+
     def test_static_initialization_requires_owner_heap(self):
         from build_plugin import build
         with self.assertRaisesRegex(ValueError, 'requires c_runtime'):

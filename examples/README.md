@@ -6,6 +6,7 @@ The source examples use unique plugin IDs and document their observable results.
 | Path | Purpose |
 | --- | --- |
 | `tutorials/` | Basic plugins, settings, input/rendering and NSC providers |
+| [`speedometer/`](speedometer/) | Skinnable speed display, texture metadata and persistent unit selection |
 | `callback-lifecycle/` | Render and presentation registration, replacement and removal during dispatch |
 | `model-leases/` | Shared streaming requests and restart cleanup |
 | `local-objects/` | Temporary local prop ownership and deletion across cancellation and restart |

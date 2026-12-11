@@ -18,15 +18,14 @@ port needs explicit work:
 - Replace the x86 byte-pattern write in setupGlobals; do not transplant it.
 - Replace optional Gears.asi/TurboFix module lookups and PC vehicle field access
   with verified Switch data or explicitly unavailable features.
-- Select a skin and measure its resource use. The growing-texture candidate
-  removes the earlier 16-per-plugin/64-overall cache gates and verifies 160
-  records locally. The draw-instance, image and shared memory limits still apply;
-  the 89-file repository count is not the number simultaneously loaded. Skin
-  footprint, layout and rendering remain port-specific acceptance work.
+- Measure a selected upstream skin against the shared plugin budget and HUD draw capacity.
 
-Start with a native-backed speed/unit display, a bounded texture set, controller
-configuration and saved settings. Then add RPM/gears/turbo/NOS only when their
-data contracts and resource costs are established. Keep source changes explicit.
+The [upstream script](https://github.com/ikt32/GTAVSpeedo/blob/ea8898bd290897c1a76b1b6b070aa05c95cce363/Speedo/script.cpp)
+loads graphics from skin directories and reads image dimensions. The independent
+[NX speedometer](../../examples/speedometer/) demonstrates those operations
+with generated art. Its 13 textures reserved 692 KiB in Eden. Five moving
+vehicles returned consistent scalar and vector speed magnitudes in one sample.
+The upstream layout, optional instruments and vehicle integrations remain open.
 
 ## Menyoo
 

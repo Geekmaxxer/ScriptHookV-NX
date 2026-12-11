@@ -21,11 +21,13 @@ public:
     CatalogScanTask& operator=(const CatalogScanTask&) = delete;
 
     bool Begin(const char* path, size_t maximum = 128, const char* extension = nullptr,
-            bool include_directories = true) noexcept {
+            bool include_directories = true, ReadSource source = ReadSource::Settings) noexcept {
         if (state_ != CatalogState::Idle) return false;
         if (!maximum || maximum > SHV_NX_CATALOG_MAX_ENTRIES || !CopyPath(path) || !CopyExtension(extension))
             return Fail(CatalogError::InvalidArgument,ShvNxFile_InvalidArgument);
-        if (!scriptCatalogAvailable() || !scriptMemoryAvailable())
+        source_ = source;
+        if (!(source_ == ReadSource::Assets ? scriptAssetsAvailable() : scriptCatalogAvailable()) ||
+                !scriptMemoryAvailable())
             return Fail(CatalogError::Unavailable,ShvNxFile_Unavailable);
         maximum_ = maximum;
         include_directories_ = include_directories;
@@ -86,6 +88,7 @@ private:
     char path_[SHV_NX_FILE_MAX_PATH+1]{}, extension_[16]{};
     size_t maximum_ = 0, offset_ = 0, pages_ = 0, scanned_ = 0, skipped_ = 0;
     size_t build_ = 0, end_ = 0, checking_ = 0;
+    ReadSource source_ = ReadSource::Settings;
     bool include_directories_ = true;
     CatalogState state_ = CatalogState::Idle;
     CatalogError error_ = CatalogError::None;
@@ -131,12 +134,13 @@ private:
         const size_t parent = Length(path_), leaf = Length(name);
         if (parent+size_t(parent != 0)+leaf > SHV_NX_FILE_MAX_PATH) return false;
         unsigned components = parent ? 2 : 1;
-        for (size_t i = 0; i < parent; ++i) if (path_[i] == '/') ++components;
+        for (size_t i = 0; i < parent; ++i) if (path_[i] == '/' || path_[i] == '\\') ++components;
         return components <= 4;
     }
     void ListPage() noexcept {
         ShvNxDirectoryPage page{};
-        const auto status = scriptDirectoryList(path_,uint32_t(offset_),page_,4,&page);
+        const auto list = source_ == ReadSource::Assets ? scriptAssetList : scriptDirectoryList;
+        const auto status = list(path_,uint32_t(offset_),page_,4,&page);
         if (status != ShvNxFile_Ok) { (void)Fail(CatalogError::FileError,status); return; }
         if (page.count > 4 || (page.next_offset && (!page.count || page.next_offset <= offset_ ||
                 page.next_offset > SHV_NX_CATALOG_MAX_ENTRIES))) {

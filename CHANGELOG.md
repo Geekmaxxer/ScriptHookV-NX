@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Load read-only plugin assets from nested folders and query cached PNG dimensions and memory charges.
+- Add a skinnable speedometer example with a generated skin and saved unit selection.
+- Suppress pending callbacks and queued sprites as soon as a plugin stop is requested.
 - Add shared model leases and temporary Story Mode props with automatic cleanup and restart checks.
 - Grow callback registrations within the plugin memory budget and report retained metadata by service.
 - Add frame-consistent USB keyboard polling with held, pressed, and released flags.

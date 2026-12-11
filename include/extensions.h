@@ -17,6 +17,7 @@
 #define SHV_NX_CAP_KEYBOARD_POLLING (UINT64_C(1) << 12)
 #define SHV_NX_CAP_MODEL_LEASES (UINT64_C(1) << 13)
 #define SHV_NX_CAP_LOCAL_OBJECTS (UINT64_C(1) << 14)
+#define SHV_NX_CAP_TEXTURE_INFO (UINT64_C(1) << 15)
 #define SHV_NX_TARGET_INFO_ABI_VERSION 1u
 #ifdef __cplusplus
 extern "C" {
@@ -41,6 +42,10 @@ typedef enum ShvNxModelState {
     ShvNxModel_Loading = 1,
     ShvNxModel_Ready = 2
 } ShvNxModelState;
+typedef struct ShvNxTextureInfo {
+    uint32_t width, height;
+    uint64_t encoded_bytes, charged_bytes;
+} ShvNxTextureInfo;
 typedef struct ShvNxTextureDraw {
     int32_t id,index,level,time;
     float sizeX,sizeY,centerX,centerY,posX,posY,rotation,heightScale,r,g,b,a;
@@ -80,6 +85,7 @@ typedef struct ShvNxExtensions {
     ShvNxLocalObject (*create_object)(void*,ShvNxModelLease,Vector3);
     Object (*object_handle)(void*,ShvNxLocalObject);
     bool (*delete_object)(void*,ShvNxLocalObject);
+    bool (*texture_info)(void*, int, ShvNxTextureInfo*, uint32_t);
 } ShvNxExtensions;
 
 SHV_NX_API bool shvPluginBindExtensions(const ShvNxExtensions* extensions);
@@ -116,7 +122,8 @@ SHV_NX_API bool scriptReleaseModel(ShvNxModelLease lease);
 SHV_NX_API ShvNxLocalObject scriptCreateLocalObject(ShvNxModelLease lease, Vector3 position);
 SHV_NX_API Object scriptLocalObjectHandle(ShvNxLocalObject object);
 SHV_NX_API bool scriptDeleteLocalObject(ShvNxLocalObject object);
-// PNG assets are read from assets/<plugin-id>/<filename>. IDs are per-owner.
+// PNG paths are relative to assets/<plugin-id>/. IDs are per-owner.
+SHV_NX_API bool scriptGetTextureInfo(int id, ShvNxTextureInfo* info, uint32_t bytes);
 SHV_NX_API int createTexture(const char* filename);
 SHV_NX_API bool drawTextureChecked(const ShvNxTextureDraw* draw);
 SHV_NX_API void drawTexture(int id,int index,int level,int time,

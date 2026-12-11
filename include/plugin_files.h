@@ -49,4 +49,7 @@ SHV_NX_API ShvNxFileStatus scriptDirectoryCreate(const char* path);
 
 #ifdef __cplusplus
 }
+namespace ScriptHook::Data {
+enum class ReadSource { Settings, Assets };
+}
 #endif

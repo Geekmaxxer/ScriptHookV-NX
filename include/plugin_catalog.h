@@ -32,10 +32,21 @@ typedef struct ShvNxCatalog {
     uint32_t size, abi;
     ShvNxFileStatus (*list)(void*, const char*, uint32_t, ShvNxDirectoryEntry*,
         uint32_t, ShvNxDirectoryPage*);
+    // Optional read-only sibling of settings/<plugin-id>.
+    ShvNxFileStatus (*asset_size)(void*, const char*, uint64_t*);
+    ShvNxFileStatus (*asset_read)(void*, const char*, uint64_t, void*, size_t, size_t*);
+    ShvNxFileStatus (*asset_list)(void*, const char*, uint32_t, ShvNxDirectoryEntry*,
+        uint32_t, ShvNxDirectoryPage*);
 } ShvNxCatalog;
 
 SHV_NX_API bool shvPluginBindCatalog(const ShvNxCatalog* catalog);
 SHV_NX_API bool scriptCatalogAvailable(void);
+SHV_NX_API bool scriptAssetsAvailable(void);
+SHV_NX_API ShvNxFileStatus scriptAssetSize(const char* path, uint64_t* bytes);
+SHV_NX_API ShvNxFileStatus scriptAssetReadAt(const char* path, uint64_t offset,
+    void* output, size_t capacity, size_t* bytes);
+SHV_NX_API ShvNxFileStatus scriptAssetList(const char* path, uint32_t offset,
+    ShvNxDirectoryEntry* entries, uint32_t capacity, ShvNxDirectoryPage* page);
 // path="" lists the plugin's data root. next_offset=0 indicates EOF. Discard
 // output entries on failure; a bound call clears the validated page result.
 SHV_NX_API ShvNxFileStatus scriptDirectoryList(const char* path, uint32_t offset,

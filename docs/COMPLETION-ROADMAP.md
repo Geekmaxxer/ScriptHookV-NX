@@ -115,6 +115,7 @@ scope; hardware acceptance belongs to the exact tested artifact and configuratio
 - [x] Record Footprints and Disarm gameplay acceptance within their documented scope.
 - [x] Provide tutorials, standalone process management and controller UI examples.
 - [x] Provide combined numeric XML and container-registry projects.
+- [x] Demonstrate nested asset loading and cached texture queries in a [skinnable HUD](../examples/speedometer/) in Eden.
 - [ ] Accept experimental ports and controller UI on hardware.
 - [ ] Audit a pinned substantial mod's engine/memory/asset dependencies.
 - [ ] Select a compatible 2699/1.61 Menyoo revision after runtime acceptance gates.

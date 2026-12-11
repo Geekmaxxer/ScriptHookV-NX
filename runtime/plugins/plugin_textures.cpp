@@ -59,7 +59,12 @@ void* image_reallocate(void* pointer,size_t bytes){
 
 namespace ScriptHook {
 namespace {
-struct Texture {void* owner;uintptr_t texture;size_t bytes;char name[64],id[32];};
+struct Texture {
+    void* owner;
+    uintptr_t texture;
+    ShvNxTextureInfo info;
+    char path[SHV_NX_FILE_MAX_PATH + 1];
+};
 struct Instance {
     void* owner;
     uint64_t expires;
@@ -67,6 +72,7 @@ struct Instance {
     Instance* next;
 };
 SlotStore<Texture,16,32> textures;
+static_assert(sizeof(decltype(textures)::Page) <= 4096);
 size_t texture_count,texture_metadata_bytes;
 SlotStore<Instance,128,64> instances;
 size_t instance_count;
@@ -118,19 +124,21 @@ float sine_turns(float turns){
     return x*(1.f-z*(1.f/6.f-z*(1.f/120.f-z*(1.f/5040.f-z*(1.f/362880.f-z/39916800.f)))));
 }
 }
-int PluginTextures::Create(void* owner,const char* id,const char* name){
-    if(!owner||!id||!name||loading||!EngineApi::Context())return 0;
+bool PluginTextures::Info(void* owner, int id, ShvNxTextureInfo& info) {
+    if (!owner || id <= 0 || size_t(id) > texture_count || textures[id-1].owner != owner) return false;
+    info = textures[id-1].info;
+    return true;
+}
+
+int PluginTextures::Create(void* owner, const char* path, const char* relative) {
+    if (!owner || !path || !relative || loading || !EngineApi::Context()) return 0;
     size_t available=texture_count;
     for(size_t i=0;i<texture_count;++i){const auto& t=textures[i];
         if(!t.owner&&available==texture_count)available=i;
-        if(t.owner==owner&&same(t.id,id)&&same(t.name,name))return int(i)+1;
+        if(t.owner==owner&&same(t.path,relative))return int(i)+1;
     }
     if(available==texture_count&&texture_count>=INT32_MAX)return 0;
     struct Busy {Busy(){loading=true;}~Busy(){loading=false;}} busy;
-    char path[128]{};size_t at=0;
-    for(const char* s="assets/";*s;++s)path[at++]=*s;
-    for(const char* s=id;*s&&at+1<sizeof(path);++s)path[at++]=*s;
-    path[at++]='/';for(const char* s=name;*s&&at+1<sizeof(path);++s)path[at++]=*s;
     size_t bytes=0;uint8_t* file=nullptr;
     {Storage disk;
         if(!disk.Size(path,bytes)||bytes<33||bytes>4*1024*1024)return 0;
@@ -151,9 +159,11 @@ int PluginTextures::Create(void* owner,const char* id,const char* name){
     const auto texture=EngineApi::CreateTexture(pixels,uint32_t(width),uint32_t(height));image_free(pixels);
     if(!texture){PluginLoader::ReleaseExtraMemory(charge);return 0;}
     auto& record=textures[available];
-    record={};record.owner=owner;record.texture=texture;record.bytes=charge;
-    for(size_t i=0;name[i]&&i+1<sizeof(record.name);++i)record.name[i]=name[i];
-    for(size_t i=0;id[i]&&i+1<sizeof(record.id);++i)record.id[i]=id[i];
+    record = {};
+    record.owner = owner;
+    record.texture = texture;
+    record.info = {uint32_t(width), uint32_t(height), bytes, charge};
+    for (size_t i = 0; relative[i] && i + 1 < sizeof(record.path); ++i) record.path[i] = relative[i];
     if(available==texture_count)++texture_count;
     return int(available)+1;
 }
@@ -207,7 +217,7 @@ bool PluginTextures::Discard(void* owner){
         auto& texture=textures[i];
         if(texture.owner!=owner)continue;
         if(!EngineApi::DestroyTexture(texture.texture)){released=false;continue;}
-        PluginLoader::ReleaseExtraMemory(texture.bytes);
+        PluginLoader::ReleaseExtraMemory(texture.info.charged_bytes);
         texture={};
     }
     return released;
@@ -217,7 +227,7 @@ bool PluginTextures::Active(void* owner){
     for(const auto* i=pending_instances;i;i=i->next)if(i->owner==owner)return true;
     return false;
 }
-size_t PluginTextures::Bytes(void* owner){size_t bytes=0;for(size_t i=0;i<texture_count;++i)if(textures[i].owner==owner)bytes+=textures[i].bytes;return bytes;}
+size_t PluginTextures::Bytes(void* owner){size_t bytes=0;for(size_t i=0;i<texture_count;++i)if(textures[i].owner==owner)bytes+=textures[i].info.charged_bytes;return bytes;}
 size_t PluginTextures::Count(void* owner){size_t count=0;for(size_t i=0;i<texture_count;++i)if(textures[i].owner&&(!owner||textures[i].owner==owner))++count;return count;}
 size_t PluginTextures::MetadataBytes(){return texture_metadata_bytes;}
 void PluginTextures::Frame(){

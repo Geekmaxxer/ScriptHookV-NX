@@ -18,10 +18,11 @@ public:
     FileLoadTask() noexcept = default;
     FileLoadTask(const FileLoadTask&) = delete;
     FileLoadTask& operator=(const FileLoadTask&) = delete;
-    bool Begin(const char* path, Limits limits = {}, size_t chunk = 16384) noexcept {
+    bool Begin(const char* path, Limits limits = {}, size_t chunk = 16384,
+               Data::ReadSource source = Data::ReadSource::Settings) noexcept {
         if (state_ == LoadState::Reading || state_ == LoadState::Parsing || !reader_.Reset()) return false;
         limits_ = limits; error_ = {}; transferred_ = 0;
-        if (!reader_.Begin(path, limits.input_bytes, chunk)) { state_ = LoadState::Failed; return false; }
+        if (!reader_.Begin(path, limits.input_bytes, chunk, source)) { state_ = LoadState::Failed; return false; }
         state_ = LoadState::Reading; return true;
     }
     LoadState Step() noexcept {

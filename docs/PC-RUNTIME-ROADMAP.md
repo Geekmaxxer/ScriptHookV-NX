@@ -103,6 +103,7 @@ These contracts do not supply a hosted STL, Windows APIs or throwing allocation.
 
 ## 4. Persistent data and assets
 
+- [x] Read bundled INI, JSON and PNG files under plugin-specific asset folders and verify settings isolation in Eden.
 - [x] Provide isolated flat settings filenames and bounded 64 KiB raw writes.
 - [x] Provide checksummed alternating records for fixed integer settings.
 - [x] Parse/edit/serialize numeric XML with allocation and overflow checks.
@@ -266,6 +267,8 @@ selection. Track those separately from original SDK parity.
 - [x] Provide texture creation/drawing and input and presentation callbacks.
 - [x] Grow callback storage under the plugin budget and verify 129 bindings, mid-frame replacement and restart in Eden.
 - [ ] Verify the PC SDK's observable registration, cancellation, texture ordering and callback timing against representative source ports in Eden.
+- [x] Verify layered sprites, repeated digit instances, cache ownership and stop/restart cleanup with the [speedometer](../examples/speedometer/) in Eden.
+- [ ] Verify the in-vehicle display, controller unit switching and saved preference across game launches on Switch.
 - [x] Grow the texture draw queue within the plugin budget and verify 160 simultaneous submissions in Eden.
 - [x] Release queued sprites, uploaded textures and their budget charges when unpublished plugin startup fails.
 - [x] Verify keyboard press, repeat, release and Alt state through Eden passthrough.

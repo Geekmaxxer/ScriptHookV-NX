@@ -25,6 +25,27 @@ Use `path=""` to enumerate the plugin's own data root. Nested paths follow the
 `settings/<plugin-id>/`. The root is created and checked if necessary. A missing
 nested directory returns `NotFound` without being created implicitly.
 
+## Read-only assets
+
+Install bundled files under `switch/gtav-scripthook/assets/<plugin-id>/`.
+Check `scriptAssetsAvailable()` before using `scriptAssetSize`, `scriptAssetReadAt`
+or `scriptAssetList`. Older catalogs still support settings and return
+`ShvNxFile_Unavailable` for these additional calls. Listing `""` opens the asset
+root. The runtime never creates missing asset folders.
+
+Paths are relative and contain up to 79 ASCII bytes across four components.
+Use letters, digits, underscores, hyphens and interior dots. Empty components,
+leading, trailing and adjacent dots are rejected. Both slash styles resolve to
+the same path. Parent names may contain up to 31 bytes. Direct asset reads and
+texture creation accept file names up to 63 bytes. The catalog compatibility
+flag and filtered scans retain the 31-byte component limit.
+
+Pass `ScriptHook::Data::ReadSource::Assets` as the final argument to `Begin` on
+`FileReadTask`, `CatalogScanTask`, `Ini::FileLoadTask` or `Json::FileLoadTask`.
+The default is `Settings`. Writes always target the plugin's settings directory.
+The [speedometer](../../examples/speedometer/) loads display defaults from its
+skin and saves the player's preference separately.
+
 ## Pages and resource ownership
 
 - Each request returns at most 16 entries, in the filesystem's current order.

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "kind": "nro",
+  "id": "speedometer",
+  "sources": ["main.cpp"],
+  "c_runtime": true,
+  "cxx_runtime": true,
+  "numeric_runtime": true
+}
