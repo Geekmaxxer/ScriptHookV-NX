@@ -3,6 +3,39 @@ import argparse
 import json
 from pathlib import Path
 
+
+def counter(values, key):
+    """Return a nonnegative counter or None for unknown or malformed fields."""
+    try:
+        value = int(values[key], 0)
+    except (KeyError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
+def lifecycle_notes(plugin, error):
+    name = plugin['filename']
+    if error in (0x10025, 0x10026):
+        resource = 'model leases' if error == 0x10025 else 'local objects'
+        yield (f'{name}: restart blocked by unresolved {resource}. Retry Load Now in '
+               'stable Story Mode. If cleanup still fails, close GTA before replacing the plugin.')
+    elif (counter(plugin, 'running') == 0 and counter(plugin, 'resident') == 1
+          and not counter(plugin, 'queued') and not counter(plugin, 'kill_queued')):
+        # Disabled callbacks and cached textures intentionally survive restart.
+        outstanding = []
+        for key in ('local_objects', 'model_leases', 'resource_count'):
+            value = counter(plugin, key)
+            if value:
+                outstanding.append(f'{key}={value}')
+        if outstanding:
+            yield (f'{name}: inactive with {", ".join(outstanding)}. '
+                   'Rescan after cleanup and check whether these records remain.')
+    for field in ('callback_failures', 'resource_failures'):
+        count = counter(plugin, field)
+        if count:
+            yield f'{name}: {field}={count}. Check the corresponding plugin handlers.'
+
+
 def summarize(path):
     if path.stat().st_size > 1024*1024: raise ValueError('Report exceeds 1 MiB')
     lines = path.read_text(encoding='utf-8-sig').splitlines()
@@ -14,7 +47,15 @@ def summarize(path):
         key, value = line.split('=', 1)
         if key == 'plugin':
             current = dict(filename=value); report['plugins'].append(current)
+        elif key == 'report_clipped':
+            report['global_values'][key] = value
         else: current[key] = value
+    globals_ = report['global_values']
+    if counter(globals_, 'report_clipped'):
+        report['notes'].append('The loader report is clipped. Plugin details may be incomplete.')
+    failures = counter(globals_, 'cleanup_failures')
+    if failures:
+        report['notes'].append(f'The runtime recorded {failures} cleanup failures during this session.')
     for plugin in report['plugins']:
         try: error = int(plugin.get('error', '0'), 0)
         except ValueError: error = -1
@@ -27,8 +68,9 @@ def summarize(path):
         elif error in (0x10023,0x10024,0x10016):
             key={0x10023:'module_image_mib',0x10024:'module_bss_mib',0x10016:'plugin_memory_mib'}[error]
             report['notes'].append(plugin['filename']+': '+key+' limit reached; review the measured plugin-build.json requirements and shared runtime.ini, then restart GTA. Larger limits need matched runtime and gameplay testing.')
-        elif error:
+        elif error and error not in (0x10025, 0x10026):
             report['notes'].append(plugin['filename']+': '+plugin.get('error_name', plugin.get('error', 'unknown error')))
+        report['notes'].extend(lifecycle_notes(plugin, error))
     if report['global_values'].get('units')=='microseconds':
         for kind in ('script','callback','cleanup','initialize'):
             samples=[]

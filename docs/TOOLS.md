@@ -23,7 +23,7 @@ They do not download compilers, modify your SD card or execute an inspected mod.
 | `inspect_mod.py` | Check NRO segments/export/imports/initializers or binding CRC/identities/bounds |
 | `native_bindings.py` | Generate exact-script custom binding metadata |
 | `../packaging/Check-Game-Layout.cmd` | Check known DLC paths; explicit optional-path recovery preserves existing files. See [recovery guide](guides/DLC-RECOVERY.md). |
-| `report_summary.py` | Summarize loader reports and common residency/policy errors |
+| `report_summary.py` | Identify clipped reports, unresolved cleanup, callback failures and residency or policy errors |
 
 ```powershell
 python tools/native_query.py GET_ENTITY_COORDS --registered

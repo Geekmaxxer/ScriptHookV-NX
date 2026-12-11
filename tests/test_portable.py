@@ -272,6 +272,31 @@ class PortableTests(unittest.TestCase):
                 report=Path(name)/'loader-report.txt'
                 report.write_text('ScriptHookV-NX old report\n'+field+'plugin=extra.nro\nerror=0x10015\n')
                 self.assertIn('resident module limit already reached',summarize(report)['notes'][0])
+    def test_cleanup_summary_distinguishes_pending_and_resident_state(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'loader-report.txt'
+            path.write_text(
+                'ScriptHookV-NX\ncleanup_failures=0x2\n'
+                'plugin=active.nro\nresident=1\nrunning=1\nlocal_objects=2\n'
+                'plugin=retained.nro\nresident=1\nrunning=0\ncallback_bindings=6\ntextures_cached=1\n'
+                'plugin=pending.nro\nresident=1\nrunning=0\nlocal_objects=0xa\nmodel_leases=1\n'
+                'plugin=failed.nro\nerror=0x10026\ncallback_failures=1\n'
+                'plugin=blocked.nro\nerror=0x10025\nresource_failures=2\n'
+                'plugin=unknown.nro\nrunning=invalid\nresident=1\nlocal_objects=1\nreport_clipped=1\n')
+            result = summarize(path)
+            self.assertEqual(result['global_values']['report_clipped'], '1')
+            self.assertNotIn('report_clipped', result['plugins'][-1])
+            notes = '\n'.join(result['notes'])
+            self.assertIn('report is clipped', notes)
+            self.assertIn('2 cleanup failures', notes)
+            self.assertIn('pending.nro: inactive with local_objects=10, model_leases=1', notes)
+            self.assertIn('failed.nro: restart blocked by unresolved local objects', notes)
+            self.assertIn('blocked.nro: restart blocked by unresolved model leases', notes)
+            self.assertIn('failed.nro: callback_failures=1', notes)
+            self.assertIn('blocked.nro: resource_failures=2', notes)
+            for filename in ('active.nro', 'retained.nro', 'unknown.nro'):
+                self.assertNotIn(filename, notes)
+
     def test_timing_summary_preserves_plugin_attribution_and_units(self):
         with tempfile.TemporaryDirectory() as name:
             report=Path(name)/'timing.txt';report.write_text('ScriptHookV-NX plugin timing snapshot\nunits=microseconds\nplugin=slow.nro\nscript_calls=2\nscript_total_us=6000\nscript_worst_us=4000\nplugin=quick.nro\nscript_calls=100\nscript_total_us=10000\nscript_worst_us=150\n')
