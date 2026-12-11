@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Add shared model streaming leases with owner cleanup on plugin stop.
-- Report live model leases and check that outstanding requests are released before a resident plugin restarts.
+- Add shared model leases and temporary Story Mode props with automatic cleanup and restart checks.
+- Grow callback registrations within the plugin memory budget and report retained metadata by service.
 - Add frame-consistent USB keyboard polling with held, pressed, and released flags.
 - Reclaim uploaded textures and their memory budget when an unpublished plugin fails to load.
 - Grow the shared texture draw queue within the plugin memory budget.

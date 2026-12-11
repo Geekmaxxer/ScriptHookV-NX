@@ -149,9 +149,14 @@ bool HasKeyboardPolling() {
         (extensions->capabilities & SHV_NX_CAP_KEYBOARD_POLLING) && extensions->key_state;
 }
 bool HasModelLeases() {
-    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+    return extensions && extensions->size >= offsetof(ShvNxExtensions, create_object) &&
         (extensions->capabilities & SHV_NX_CAP_MODEL_LEASES) &&
         extensions->request_model && extensions->model_status && extensions->release_model;
+}
+bool HasLocalObjects() {
+    return HasModelLeases() && extensions->size >= sizeof(ShvNxExtensions) &&
+        (extensions->capabilities & SHV_NX_CAP_LOCAL_OBJECTS) &&
+        extensions->create_object && extensions->object_handle && extensions->delete_object;
 }
 }
 uint64_t getScriptHookCapabilities(){
@@ -161,6 +166,7 @@ uint64_t getScriptHookCapabilities(){
     if (!HasRuntimeDiagnostics()) capabilities &= ~SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
     if (!HasKeyboardPolling()) capabilities &= ~SHV_NX_CAP_KEYBOARD_POLLING;
     if (!HasModelLeases()) capabilities &= ~SHV_NX_CAP_MODEL_LEASES;
+    if (!HasLocalObjects()) capabilities &= ~SHV_NX_CAP_LOCAL_OBJECTS;
     return capabilities;
 }
 bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes) {
@@ -203,6 +209,15 @@ ShvNxModelState scriptModelStatus(ShvNxModelLease lease){
 bool scriptReleaseModel(ShvNxModelLease lease){
     return api&&HasModelLeases()&&extensions->release_model(api->plugin,lease);
 }
+ShvNxLocalObject scriptCreateLocalObject(ShvNxModelLease lease, Vector3 position) {
+    return api && HasLocalObjects() ? extensions->create_object(api->plugin, lease, position) : 0;
+}
+Object scriptLocalObjectHandle(ShvNxLocalObject object) {
+    return api && HasLocalObjects() ? extensions->object_handle(api->plugin, object) : 0;
+}
+bool scriptDeleteLocalObject(ShvNxLocalObject object) {
+    return api && HasLocalObjects() && extensions->delete_object(api->plugin, object);
+}
 int createTexture(const char* file){return api&&extensions?extensions->create_texture(api->plugin,file):0;}
 bool drawTextureChecked(const ShvNxTextureDraw* d){return api&&extensions&&extensions->draw_texture(api->plugin,d);}
 void drawTexture(int id,int index,int level,int time,float sx,float sy,float cx,float cy,float x,float y,float rotation,float scale,float r,float g,float b,float a){
@@ -219,6 +234,8 @@ uint64_t* nativeCallChecked(uint64_t h){static uint64_t empty[3];return api?api-
 NativeHandler getNativeHandler(uint64_t h){return api?api->handler(h):nullptr;}
 uint32_t getNativeCallerAbiVersion(){return api?api->caller_abi:0;}
 uint32_t getScriptRuntimeAbiVersion(){return api?api->runtime_abi:0;}
+#ifndef SHVNX_HOST_TEST
 void* memset(void* p,int value,size_t n){auto* out=static_cast<unsigned char*>(p);for(size_t i=0;i<n;++i)out[i]=value;return p;}
 void* memcpy(void* p,const void* q,size_t n){auto* out=static_cast<unsigned char*>(p);auto* in=static_cast<const unsigned char*>(q);for(size_t i=0;i<n;++i)out[i]=in[i];return p;}
+#endif
 }

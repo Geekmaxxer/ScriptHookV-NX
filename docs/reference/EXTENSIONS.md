@@ -150,6 +150,38 @@ release an outstanding engine request during restart, the loader reports
 Check `SHV_NX_CAP_MODEL_LEASES` when supporting earlier runtimes.
 See the [model lease example](../../examples/model-leases/README.md).
 
+## Temporary local objects
+
+Check `SHV_NX_CAP_LOCAL_OBJECTS` before creating local Story Mode props.
+Supply a ready model lease and a finite world position. Creation uses
+`CREATE_OBJECT_NO_OFFSET` with networking disabled. Ped and vehicle models
+are rejected. Use a known prop model suitable for the current location.
+
+```cpp
+// The caller owns a ready lease and supplies the world position.
+ShvNxLocalObject prop = scriptCreateLocalObject(lease, position);
+if (Object handle = scriptLocalObjectHandle(prop)) {
+    ENTITY::FREEZE_ENTITY_POSITION(handle, true);
+}
+```
+
+The returned token belongs to the creating plugin. Zero indicates failure.
+Releasing the lease leaves the prop intact. Reacquire its game handle after
+each wait. The runtime checks the GUID, entity identity, type, model and
+script ownership before exposing or deleting the prop. Keep the token while
+the handle is unavailable. The service cannot adopt existing game entities.
+
+`scriptDeleteLocalObject(prop)` retires a tracked prop, including one already
+removed by the engine. Unknown, retired and foreign tokens return false.
+A failed ownership check or an unconfirmed delete can leave cleanup pending.
+Avoid transferring or releasing mission ownership through raw natives.
+
+After stop callbacks and registered resource cleanup, the runtime drains
+local objects before releasing model leases. A restart retries pending cleanup
+and reports `object_cleanup_incomplete` if any record remains unresolved.
+The loader report includes global and per-plugin `local_objects` counts.
+See the [local prop example](../../examples/local-objects/README.md).
+
 ## Rendering and PNG textures
 
 `renderCallbackRegister(fn)` registers `void(const ShvNxRenderFrame*)`; the frame
@@ -234,9 +266,15 @@ left-hand key. Press and release events depend on the input snapshots received
 from the platform. With Eden, enable keyboard passthrough and keep a controller
 binding for keys that the frontend intercepts.
 
-The matching `*Unregister` calls remove registrations. There are 16 callback
-bindings per plugin, 128 overall, shared across callback types. Additions made
-during a callback start later; removal and stop disable future calls. Callback
+The matching `*Unregister` calls remove registrations. All callback types
+share 128 inline records. Additional records use stable pages charged to the
+plugin memory budget. Check the registration result before depending on a
+listener. Duplicate active registrations reuse their binding. A newly added
+listener waits until a later frame, even when it reuses a slot removed during
+dispatch. Removal takes effect before the next call to that listener. See the
+[callback example](../../examples/callback-lifecycle/README.md).
+
+Callback
 failures caused by attempted waits or incomplete raw native calls are diagnosed
 in the loader report. The completion runtime disables the offending registration
 after its first failure; other callbacks continue. Load Now or explicit

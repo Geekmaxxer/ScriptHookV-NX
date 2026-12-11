@@ -61,7 +61,8 @@ orphan scripts or reservations registered before the first valid game tick.
 
 Resident and script counts are independent. A plugin can own several entries;
 completed/stopped NROs remain resident. Plugin image/BSS backing, registration
-pages, heap arenas, additional heap/resource metadata and textures share
+pages, heap arenas, textures and additional metadata for heap allocations,
+resources, callbacks, model leases and local props share
 `plugin_memory_mib` accounting. Other core metadata pages and script stacks are
 reported separately. [Heap metadata](HEAP-CAPACITY.md) also appears in the core
 metadata counter; [resource-registry metadata](OWNED-RESOURCES.md) does likewise.
@@ -123,6 +124,10 @@ are reported in bytes; default/ceiling MiB fields use MiB. Values are hexadecima
   `heap_lookup_capacity`: retained additional heap metadata and admitted table capacities.
 - `resource_metadata_bytes`: retained additional cleanup record/owner pages; each
   plugin section includes its admitted `resource_capacity`.
+- `callback_bindings`, `model_leases` and `local_objects` count tracked records
+  globally and per plugin. Disabled callback bindings remain available on restart.
+- `callback_metadata_bytes`, `model_metadata_bytes` and `object_metadata_bytes`
+  measure retained pages already included in the plugin budget and runtime metadata.
 - `report_clipped`: whether the bounded report omitted part of a larger catalog.
 
 A stack or metadata admission failure does not rewrite the requested configuration.

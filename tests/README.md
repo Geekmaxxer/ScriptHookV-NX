@@ -11,6 +11,15 @@ python tests/test_capacity_diagnostics.py
 python tools/verify_repo.py --output out/verification
 ```
 
+Run the plugin metadata and SDK compatibility checks with a 64-bit C++17
+compiler. This test simulates allocation refusal, retained invalid mappings,
+retry and extension tables from earlier runtimes. Keep assertions enabled.
+
+```sh
+c++ -std=c++17 -DSHVNX_HOST_TEST -Iinclude tests/plugin_metadata_tests.cpp sdk/plugin_api.cpp -o metadata-tests
+./metadata-tests
+```
+
 The game-layout suite uses disposable SD fixtures and PowerShell 5.1+ (or pwsh);
 it skips when PowerShell is unavailable. It never uses a mounted card.
 The capacity-profile suite uses the same host requirement and disposable fixtures

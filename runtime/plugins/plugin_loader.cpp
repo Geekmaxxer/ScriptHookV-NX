@@ -12,6 +12,7 @@
 #include "plugin_heap.hpp"
 #include "plugin_resources.hpp"
 #include "plugin_models.hpp"
+#include "plugin_objects.hpp"
 #include "../../include/nativeCaller.h"
 #include "../core/storage.hpp"
 #include "../script/native_table.hpp"
@@ -140,6 +141,7 @@ const char* error_name(uint32_t value,uint32_t step){
         case 0x10023:return "module_image_limit_exceeded";
         case 0x10024:return "module_bss_limit_exceeded";
         case 0x10025:return "model_cleanup_incomplete";
+        case 0x10026:return "object_cleanup_incomplete";
         case 0x10017:return "duplicate_plugin_policy_files";
         case 0x10018:return "plugin_file_missing";
         case 0x10019:return "invalid_startup_policy";
@@ -165,7 +167,7 @@ void discard(Plugin& p){
     const bool stopping=p.stopping;p.stopping=true;
     const bool drained=PluginResources::Drain(&p);p.stopping=stopping;
     if(!drained&&PluginResources::Count(&p))return;
-    if(PluginModels::Count(&p))return;
+    if(PluginObjects::Count(&p)||PluginModels::Count(&p))return;
     if(!PluginTextures::Discard(&p)){++p.cleanup_failures;return;}
     if(!PluginHeap::Discard(&p))return;
     if(p.loaded){
@@ -216,6 +218,18 @@ ShvNxModelState model_status(void* token,ShvNxModelLease lease){
 }
 bool release_model(void* token,ShvNxModelLease lease){
     return own(static_cast<Plugin*>(token))&&PluginModels::Release(token,lease);
+}
+ShvNxLocalObject create_object(void* token, ShvNxModelLease lease, Vector3 position) {
+    auto* p = static_cast<Plugin*>(token);
+    if (!own(p) || p->stopping || p->kill_queued || (p->active && p->cleanup_done) ||
+        !(p->extensions.capabilities & SHV_NX_CAP_LOCAL_OBJECTS)) return 0;
+    return PluginObjects::Create(p, lease, position);
+}
+Object object_handle(void* token, ShvNxLocalObject id) {
+    return own(static_cast<Plugin*>(token)) ? PluginObjects::Handle(token, id) : 0;
+}
+bool delete_object(void* token, ShvNxLocalObject id) {
+    return own(static_cast<Plugin*>(token)) && PluginObjects::Delete(token, id);
 }
 bool code(Plugin& p,uintptr_t address){return address>=p.base+0x80&&address-p.base<p.text_bytes&&Memory::IsExecutable(address);}
 ShvNxResourceHandle resource_register(void* token, ShvNxResourceCleanup cleanup, void* context) {
@@ -454,6 +468,7 @@ void fail(Plugin& p,uint32_t reason){
         p.finish_static_initialization=nullptr;
     }
     (void)PluginResources::Drain(&p);
+    if(!PluginObjects::Drain(&p))++p.cleanup_failures;
     if(!PluginModels::Drain(&p))++p.cleanup_failures;
     p.stopping=stopping;
     p.error=reason;discard(p);
@@ -462,6 +477,7 @@ void load(Plugin& p){
     if(p.loaded){
         if(!p.active||!p.run){p.error=0x1001a;return;}
         if(running(p))return;
+        if(!PluginObjects::Drain(&p)){p.error=0x10026;++p.cleanup_failures;return;}
         if(!PluginModels::Drain(&p)){p.error=0x10025;++p.cleanup_failures;return;}
         if(!ScriptManager::Register(p.run)){p.error=0x10009;return;}
         for(uint32_t i=0;i<p.additional_count;++i)if(!ScriptManager::Register(p.additional[i])){
@@ -590,9 +606,10 @@ void load(Plugin& p){
     if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
     if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS|SHV_NX_CAP_KEYBOARD_POLLING;
     if(PluginModels::Supported())capabilities|=SHV_NX_CAP_MODEL_LEASES;
+    if((capabilities&SHV_NX_CAP_MODEL_LEASES)&&PluginObjects::Supported())capabilities|=SHV_NX_CAP_LOCAL_OBJECTS;
     p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
         target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info,key_state,
-        request_model,model_status,release_model};
+        request_model,model_status,release_model,create_object,object_handle,delete_object};
     uintptr_t bind_extensions=0;
     const auto extensions_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&bind_extensions,p.module,"shvPluginBindExtensions");
     if(!extensions_result&&bind_extensions){
@@ -733,6 +750,7 @@ void PluginLoader::Tick(){
         p.kill_queued=false;p.stopping=true;stop_scripts(p);PluginCallbacks::Enable(&p,false);PluginTextures::Stop(&p);p.stopped=killed;p.cleanup_done=true;
         if(p.cleanup){const auto started=sh_get_tick();++p.cleanup_calls;if(!ScriptManager::RunCleanup(p.cleanup))++p.cleanup_failures;RecordTime(&p,2,sh_get_tick()-started);}
         if(!PluginResources::Drain(&p))++p.cleanup_failures;
+        if(!PluginObjects::Drain(&p))++p.cleanup_failures;
         if(!PluginModels::Drain(&p))++p.cleanup_failures;
         p.stopping=false;reported=false;
     }
@@ -773,7 +791,9 @@ void PluginLoader::Tick(){
 }
 void PluginLoader::Report(){
     if(reported)return;
-    char report[8192]{};size_t n=0;bool clipped=false;
+    // Only the owner thread writes reports. Keep catalogue storage off the game stack.
+    static char report[16384];
+    size_t n=0;bool clipped=false;
     auto append=[&](const char* s){while(*s){if(n+32>=sizeof(report)){clipped=true;return;}report[n++]=*s++;}};
     auto field=[&](const char* key,uint64_t v){append(key);append("=0x");char tmp[16];unsigned at=0;do{tmp[at++]="0123456789abcdef"[v&15];v>>=4;}while(v);while(at){char digit[2]={tmp[--at],0};append(digit);}append("\n");};
     append("ScriptHookV-NX runtime completion test 1\n");field("loader_stage",stage);
@@ -786,7 +806,9 @@ void PluginLoader::Report(){
     field("plugin_directory_entries",plugin_entries);field("binding_directory_entries",binding_entries);field("native_manifests",NativeManifest::Count());
     field("resident_limit",RuntimeConfig::Residents());field("plugin_memory_budget",RuntimeConfig::MemoryBytes());field("plugin_memory_accounted",memory_used());field("last_action_error",last_action_error);
     field("textures_cached",PluginTextures::Count());field("texture_metadata_bytes",PluginTextures::MetadataBytes());
-    field("model_leases",PluginModels::Count());
+    field("callback_bindings",PluginCallbacks::Count());field("callback_metadata_bytes",PluginCallbacks::MetadataBytes());
+    field("model_leases",PluginModels::Count());field("model_metadata_bytes",PluginModels::MetadataBytes());
+    field("local_objects",PluginObjects::Count());field("object_metadata_bytes",PluginObjects::MetadataBytes());
     field("resource_metadata_bytes",PluginResources::MetadataBytes());
     field("heap_metadata_bytes",PluginHeap::MetadataBytes());field("heap_block_capacity",PluginHeap::BlockCapacity());
     field("heap_arena_capacity",PluginHeap::ArenaCapacity());field("heap_lookup_capacity",PluginHeap::LookupCapacity());
@@ -809,9 +831,11 @@ void PluginLoader::Report(){
     for(size_t i=0;i<count;++i){const auto& p=plugins[i];append("plugin=");append(p.filename);append("\n");field("slot",i);field("policy",p.policy);field("resident",p.loaded);field("running",IsRunning(uint32_t(i)));field("kill_queued",p.kill_queued);field("stopped",p.stopped);field("queued",p.queued);field("present",p.present);
         field("step",p.step);append("step_name=");append(step_name(p.step));append("\n");field("error",p.error);append("error_name=");append(error_name(p.error,p.step));append("\n");
         field("additional_entries",p.additional_count);field("callbacks_active",PluginCallbacks::Active(const_cast<Plugin*>(&p)));
+        field("callback_bindings",PluginCallbacks::Count(const_cast<Plugin*>(&p)));
         field("callback_failures",PluginCallbacks::Failures(const_cast<Plugin*>(&p)));field("texture_memory_bytes",PluginTextures::Bytes(const_cast<Plugin*>(&p)));
         field("textures_cached",PluginTextures::Count(const_cast<Plugin*>(&p)));
         field("model_leases",PluginModels::Count(const_cast<Plugin*>(&p)));
+        field("local_objects",PluginObjects::Count(const_cast<Plugin*>(&p)));
         field("resource_count",PluginResources::Count(const_cast<Plugin*>(&p)));field("resource_failures",PluginResources::Failures(const_cast<Plugin*>(&p)));
         field("resource_capacity",PluginResources::Capacity(const_cast<Plugin*>(&p)));}
     // Leave room for a complete clipping field even when the body reaches its cap.

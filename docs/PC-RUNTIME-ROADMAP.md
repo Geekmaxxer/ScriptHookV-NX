@@ -2,7 +2,7 @@
 
 The runtime workstream expands support for substantial PC source ports on the
 identified GTA V Switch executable. Full Menyoo porting follows the implementation
-and acceptance gates below. Updated 2026-12-10.
+and acceptance gates below. Updated 2026-12-11.
 
 Checked implementation/local-validation items do not imply hardware acceptance.
 The public baseline remains identified in the [project roadmap](COMPLETION-ROADMAP.md).
@@ -200,6 +200,8 @@ Evidence: [owned-resource contract](reference/OWNED-RESOURCES.md) and
 - [ ] Add verified target adapters for missing engine and streaming services.
 - [x] Provide owner-scoped model requests with shared leases and verify normal completion and restart in Eden.
 - [x] Verify concurrent model use across plugins and cleanup during cancellation and failed startup in Eden.
+- [x] Create owner-scoped Story Mode props from ready models and verify explicit deletion, external deletion, cancellation and natural restart in Eden.
+- [ ] Verify local object cleanup across loading and character changes on Switch.
 - [ ] Validate asset ownership, cleanup and transitions with concurrent mods.
 
 PC ScriptHookV exposes natives; it does not replace Windows, DirectX or library
@@ -262,6 +264,7 @@ selection. Track those separately from original SDK parity.
 - [x] Provide all four world-pool queries, script globals and entity address lookups.
 - [x] Provide a verified executable identity for build-dependent plugin code.
 - [x] Provide texture creation/drawing and input and presentation callbacks.
+- [x] Grow callback storage under the plugin budget and verify 129 bindings, mid-frame replacement and restart in Eden.
 - [ ] Verify the PC SDK's observable registration, cancellation, texture ordering and callback timing against representative source ports in Eden.
 - [x] Grow the texture draw queue within the plugin budget and verify 160 simultaneous submissions in Eden.
 - [x] Release queued sprites, uploaded textures and their budget charges when unpublished plugin startup fails.

@@ -2,7 +2,7 @@
 #include "plugin_loader.hpp"
 #include "plugin_resources.hpp"
 #include "../core/storage.hpp"
-#include "../core/slot_store.hpp"
+#include "plugin_metadata.hpp"
 namespace ScriptHook {
 namespace {
 constexpr uint32_t End=UINT32_MAX;
@@ -19,26 +19,12 @@ size_t lookup_capacity=4096,tombstones{},metadata_bytes{};
 bool busy{};uint32_t highwater{},free_head=End,live_blocks{};
 struct Lock {bool owned;Lock():owned(!busy){if(owned)busy=true;}~Lock(){if(owned)busy=false;}};
 
-template<class Operation>bool admit_metadata(size_t bytes,Operation operation){
-    if(!bytes||bytes>SIZE_MAX-4095)return false;
-    const auto charge=(bytes+4095)&~size_t(4095);
-    if(!PluginLoader::ReserveExtraMemory(charge))return false;
-    const auto before=RuntimeConfig::MetadataBytes();
-    const bool ready=operation();
-    if(RuntimeConfig::MetadataBytes()==before)PluginLoader::ReleaseExtraMemory(charge);
-    else metadata_bytes+=charge;
-    return ready;
-}
-template<class Store>bool ensure(Store& store,size_t index){
-    if(index<store.Capacity())return true;
-    return admit_metadata(sizeof(typename Store::Page),[&](){return store.Ensure(index);});
-}
 Owner* owner(void* token){
     if(!token)return nullptr;
     for(auto& o:owners)if(o.token==token)return &o;
     for(auto& o:owners)if(!o.token){o.token=token;return &o;}
     const auto next=owners.Capacity();
-    if(!ensure(owners,next))return nullptr;
+    if(!PluginMetadata::Ensure(owners,next,metadata_bytes))return nullptr;
     owners[next].token=token;return &owners[next];
 }
 void fail(Owner* o){if(o&&o->failures!=UINT64_MAX)++o->failures;}
@@ -66,7 +52,7 @@ bool prepare_index(){
     const size_t next_capacity=lookup_capacity*2;
     if(next_capacity>SIZE_MAX/sizeof(uint32_t))return false;
     uint32_t* next=nullptr;
-    if(!admit_metadata(next_capacity*sizeof(uint32_t),[&](){
+    if(!PluginMetadata::Admit(next_capacity*sizeof(uint32_t),metadata_bytes,[&](){
         next=static_cast<uint32_t*>(RuntimeConfig::AllocateMetadata(next_capacity*sizeof(uint32_t)));
         return next!=nullptr;
     }))return false;
@@ -97,14 +83,14 @@ void* allocate(Owner& o,size_t bytes,size_t alignment,uint32_t flags){
     const uint32_t slot=free_head!=End?free_head:highwater;
     // Lookup values reserve zero and UINT32_MAX, so the encoded block index
     // cannot reach UINT32_MAX-1. Admission is checked before publication.
-    if(slot>=End-1||!ensure(blocks,slot)||!prepare_index()){fail(&o);return nullptr;}
+    if(slot>=End-1||!PluginMetadata::Ensure(blocks,slot,metadata_bytes)||!prepare_index()){fail(&o);return nullptr;}
     uint32_t ai=End,previous=End,next=End;uintptr_t address=0;
     for(size_t i=0;i<arenas.Capacity()&&i<End;++i)if(arenas[i].owner==o.token&&!arenas[i].pages_released&&!arenas[i].release_failed&&gap(arenas[i],bytes,alignment,address,previous,next)){ai=uint32_t(i);break;}
     if(ai==End){
         for(size_t i=0;i<arenas.Capacity()&&i<End;++i)if(!arenas[i].owner){ai=uint32_t(i);break;}
         if(ai==End){
             const auto next_arena=arenas.Capacity();
-            if(next_arena>=End||!ensure(arenas,next_arena)){fail(&o);return nullptr;}
+            if(next_arena>=End||!PluginMetadata::Ensure(arenas,next_arena,metadata_bytes)){fail(&o);return nullptr;}
             ai=uint32_t(next_arena);
         }
         size_t capacity=(bytes+4095)&~size_t(4095);if(capacity<PoolBytes)capacity=PoolBytes;

@@ -1,13 +1,23 @@
 #include "plugin_callbacks.hpp"
-#include "plugin_loader.hpp"
+#include "plugin_metadata.hpp"
 #include "../script/script_manager.hpp"
 #include "../core/engine_api.hpp"
 #include "natives.h"
 namespace ScriptHook {
 namespace {
-constexpr size_t maximum=128,per_owner=16;
-struct Entry {void* owner;uintptr_t function;uint64_t repeat_at;uint32_t kind,group,control,born,serial,failures;float value;bool down,enabled;};
-Entry entries[maximum];uint32_t next_serial=1;
+struct Entry {
+    void* owner;
+    uintptr_t function;
+    uint64_t repeat_at, serial;
+    uint32_t kind, group, control, born, failures;
+    float value;
+    bool down, enabled;
+};
+constexpr size_t entries_per_page = (4096 - sizeof(void*)) / sizeof(Entry);
+SlotStore<Entry, 128, entries_per_page> entries;
+static_assert(sizeof(decltype(entries)::Page) <= 4096);
+size_t metadata_bytes;
+uint64_t next_serial = 1;
 struct Call {Entry snapshot;ShvNxInputEvent input;ShvNxRenderFrame render;uint32_t key;uint8_t scan;bool up,was_down,alt,extended;};
 Call* current;
 void invoke(){
@@ -95,27 +105,64 @@ bool extended_key(uint32_t usage) {
         usage == 88 || usage == 101 || usage == 227 ||
         usage == 228 || usage == 230 || usage == 231;
 }
+
+void reset_keyboard_if_idle() {
+    for (const auto& entry : entries)
+        if (entry.enabled && entry.kind == PluginCallbacks::Keyboard) return;
+    previous_keyboard = {};
+    for (auto& deadline : key_repeat) deadline = 0;
+}
 }
 bool PluginCallbacks::Register(void* owner,uint32_t kind,uintptr_t function,uint32_t group,uint32_t control,bool add,uint32_t frame){
     if(!owner||!function||kind>Keyboard||(kind==Control&&(group>2||control>359)))return false;
     if(kind==Keyboard&&!EngineApi::KeyboardSupported())return false;
-    Entry* free=nullptr;size_t used=0;
-    for(auto& e:entries){
-        if(!e.function){if(!free)free=&e;continue;}
-        if(e.owner!=owner)continue;
-        ++used;
-        if(e.kind==kind&&e.function==function&&(kind!=Control||(e.group==group&&e.control==control))){
-            if(!add)e={};else e.enabled=true;
-            return true;
+    Entry* slot = nullptr;
+    for (auto& entry : entries) {
+        if (!entry.function) {
+            if (!slot) slot = &entry;
+            continue;
         }
+        if (entry.owner != owner || entry.kind != kind || entry.function != function) continue;
+        if (kind == Control && (entry.group != group || entry.control != control)) continue;
+        if (!add) {
+            entry = {};
+            if (kind == Keyboard) reset_keyboard_if_idle();
+        }
+        else if (!entry.enabled) {
+            entry.enabled = true;
+            entry.born = frame;
+        }
+        return true;
     }
-    if(!add||!free||used>=per_owner)return false;
-    *free={owner,function,0,kind,group,control,frame,next_serial++,0,0.f,false,true};
-    if(!next_serial)++next_serial;
+    if (!add || next_serial == UINT64_MAX) return false;
+    if (!slot) {
+        const auto index = entries.Capacity();
+        if (!PluginMetadata::Ensure(entries, index, metadata_bytes)) return false;
+        slot = &entries[index];
+    }
+    *slot = {owner, function, 0, next_serial++, kind, group, control, frame, 0, 0.f, false, true};
     return true;
 }
-void PluginCallbacks::Enable(void* owner,bool enabled){for(auto& e:entries)if(e.owner==owner){e.enabled=enabled;e.down=false;e.value=0.f;e.repeat_at=0;}}
-void PluginCallbacks::Forget(void* owner){for(auto& e:entries)if(e.owner==owner)e={};}
+size_t PluginCallbacks::MetadataBytes() { return metadata_bytes; }
+size_t PluginCallbacks::Count(void* owner) {
+    size_t count = 0;
+    for (const auto& entry : entries)
+        if (entry.function && (!owner || owner == entry.owner)) ++count;
+    return count;
+}
+void PluginCallbacks::Enable(void* owner, bool enabled) {
+    for (auto& entry : entries) if (entry.owner == owner) {
+        entry.enabled = enabled;
+        entry.down = false;
+        entry.value = 0.f;
+        entry.repeat_at = 0;
+    }
+    if (!enabled) reset_keyboard_if_idle();
+}
+void PluginCallbacks::Forget(void* owner) {
+    for (auto& entry : entries) if (entry.owner == owner) entry = {};
+    reset_keyboard_if_idle();
+}
 bool PluginCallbacks::Active(void* owner){for(const auto& e:entries)if(e.enabled&&e.function&&(!owner||owner==e.owner))return true;return false;}
 uint32_t PluginCallbacks::Failures(void* owner){uint32_t n=0;for(const auto& e:entries)if(e.owner==owner)n+=e.failures;return n;}
 void PluginCallbacks::BeginInputFrame(uint32_t frame){
@@ -170,6 +217,7 @@ void PluginCallbacks::TickInput(uint32_t frame){
         }
     }
     previous_keyboard=state;
+    reset_keyboard_if_idle();
 }
 void PluginCallbacks::TickRender(uint32_t frame){
     bool requested=false;

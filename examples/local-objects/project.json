@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "kind": "nro",
+  "id": "local-objects",
+  "sources": ["main.cpp"],
+  "includes": []
+}

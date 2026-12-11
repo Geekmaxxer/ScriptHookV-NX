@@ -1,7 +1,7 @@
 #include "plugin_models.hpp"
 #include "plugin_loader.hpp"
 #include "../core/engine_api.hpp"
-#include "../core/slot_store.hpp"
+#include "plugin_metadata.hpp"
 #include "natives.h"
 
 namespace ScriptHook {
@@ -13,7 +13,7 @@ struct Lease {
     Hash model;
 };
 SlotStore<Lease,32,64> leases;
-size_t used;
+size_t used,metadata_bytes;
 ShvNxModelLease next_id=1;
 
 Lease* find(void* owner,ShvNxModelLease id){
@@ -46,7 +46,7 @@ bool PluginModels::Supported(){
 }
 
 bool PluginModels::Request(void* owner,Hash model,ShvNxModelLease& result){
-    if(!next_id||!model||!EngineApi::Context())return false;
+    if(next_id > INT64_MAX || !owner || !model || !EngineApi::Context())return false;
     size_t slot=used;
     bool requested=false;
     for(size_t i=0;i<used;++i){
@@ -56,14 +56,7 @@ bool PluginModels::Request(void* owner,Hash model,ShvNxModelLease& result){
     }
     if(!requested&&(!IS_MODEL_IN_CDIMAGE(model)||getNativeCallStatus()!=NativeCall_Ok||
        !IS_MODEL_VALID(model)||getNativeCallStatus()!=NativeCall_Ok))return false;
-    if(slot==leases.Capacity()){
-        constexpr size_t bytes=(sizeof(decltype(leases)::Page)+4095)&~size_t(4095);
-        if(!PluginLoader::ReserveExtraMemory(bytes))return false;
-        const auto before=RuntimeConfig::MetadataBytes();
-        const bool ready=leases.Ensure(slot);
-        if(RuntimeConfig::MetadataBytes()==before)PluginLoader::ReleaseExtraMemory(bytes);
-        if(!ready)return false;
-    }
+    if(!PluginMetadata::Ensure(leases,slot,metadata_bytes))return false;
     if(!requested){
         REQUEST_MODEL(model);
         if(getNativeCallStatus()!=NativeCall_Ok)return false;
@@ -74,13 +67,17 @@ bool PluginModels::Request(void* owner,Hash model,ShvNxModelLease& result){
     return true;
 }
 
-ShvNxModelState PluginModels::Status(void* owner,ShvNxModelLease id){
-    const auto* lease=find(owner,id);
-    if(!lease||!EngineApi::Context())return ShvNxModel_Unavailable;
-    const bool loaded=HAS_MODEL_LOADED(lease->model);
-    if(getNativeCallStatus()!=NativeCall_Ok)return ShvNxModel_Unavailable;
-    return loaded?ShvNxModel_Ready:ShvNxModel_Loading;
+ShvNxModelState PluginModels::Status(void* owner, ShvNxModelLease id, Hash* ready_model) {
+    const auto* lease = find(owner, id);
+    if (!lease || !EngineApi::Context()) return ShvNxModel_Unavailable;
+    const bool loaded = HAS_MODEL_LOADED(lease->model);
+    if (getNativeCallStatus() != NativeCall_Ok) return ShvNxModel_Unavailable;
+    if (!loaded) return ShvNxModel_Loading;
+    if (ready_model) *ready_model = lease->model;
+    return ShvNxModel_Ready;
 }
+
+size_t PluginModels::MetadataBytes() { return metadata_bytes; }
 
 bool PluginModels::Release(void* owner,ShvNxModelLease id){
     auto* lease=find(owner,id);

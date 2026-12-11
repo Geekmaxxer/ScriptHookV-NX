@@ -2,7 +2,7 @@
 #include "plugin_loader.hpp"
 #include "../core/engine_api.hpp"
 #include "../core/storage.hpp"
-#include "../core/slot_store.hpp"
+#include "plugin_metadata.hpp"
 #include "natives.h"
 
 namespace {
@@ -74,21 +74,6 @@ Instance* pending_instances;
 Instance* free_instances;
 bool loading;
 
-// Stable records keep existing IDs valid when another metadata page is admitted.
-// Successfully admitted pages remain available even if the following upload fails.
-template<class Store> bool prepare_slot(Store& store,size_t index) {
-    if(index<store.Capacity())return true;
-    constexpr size_t charge=(sizeof(typename Store::Page)+4095)&~size_t(4095);
-    if(!PluginLoader::ReserveExtraMemory(charge))return false;
-    const auto before=RuntimeConfig::MetadataBytes();
-    const bool ready=store.Ensure(index);
-    const auto retained=RuntimeConfig::MetadataBytes()-before;
-    // A rejected OS allocation consumes nothing. An admitted mapping which
-    // fails validation remains retained by RuntimeConfig and stays accounted.
-    if(!retained)PluginLoader::ReleaseExtraMemory(charge);
-    else texture_metadata_bytes+=charge;
-    return ready;
-}
 void recycle(Instance** link){
     auto* instance=*link;
     *link=instance->next;
@@ -159,7 +144,7 @@ int PluginTextures::Create(void* owner,const char* id,const char* name){
     const size_t size=size_t(width)*size_t(height)*4;
     const size_t charge=2*((size+4095)&~size_t(4095))+4096;
     if(!PluginLoader::ReserveExtraMemory(charge)){image_free(pixels);return 0;}
-    if(available==texture_count&&!prepare_slot(textures,texture_count)){
+    if(available==texture_count&&!PluginMetadata::Ensure(textures,texture_count,texture_metadata_bytes)){
         PluginLoader::ReleaseExtraMemory(charge);image_free(pixels);return 0;
     }
     for(size_t i=0;i<size;i+=4){const auto r=pixels[i];pixels[i]=pixels[i+2];pixels[i+2]=r;}
@@ -198,7 +183,7 @@ bool PluginTextures::Draw(void* owner,const ShvNxTextureDraw* pointer){
     Instance* next=free_instances;
     if(next)free_instances=next->next;
     else {
-        if(!prepare_slot(instances,instance_count))return false;
+        if(!PluginMetadata::Ensure(instances,instance_count,texture_metadata_bytes))return false;
         next=&instances[instance_count++];
     }
     auto** at=&pending_instances;

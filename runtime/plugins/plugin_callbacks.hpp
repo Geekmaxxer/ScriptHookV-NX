@@ -8,6 +8,8 @@ public:
     static void Enable(void* owner,bool enabled);
     static void Forget(void* owner);
     static bool Active(void* owner=nullptr);
+    static size_t MetadataBytes();
+    static size_t Count(void* owner = nullptr);
     static uint32_t Failures(void* owner);
     static void BeginInputFrame(uint32_t frame);
     static bool KeyState(uint32_t key,uint32_t& flags);

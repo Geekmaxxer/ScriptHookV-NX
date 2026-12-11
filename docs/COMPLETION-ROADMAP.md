@@ -27,6 +27,8 @@ scope; hardware acceptance belongs to the exact tested artifact and configuratio
 
 - [x] Provide entity pools, borrowed pointers and bounded global access.
 - [x] Provide controller/render callbacks, additional scripts and PNG textures.
+- [x] Verify callback growth and temporary prop cleanup in Eden.
+- [ ] Confirm these lifecycles during physical Switch gameplay transitions.
 - [x] Replace fixed texture cache counts with stable, budget-accounted pages and verify 160 records locally.
 - [x] Provide an 80-image visual example and combine it with pending library checks in one candidate kit.
 - [x] Accept the bounded 80-image workload and visual output on the Batch 7 runtime on Switch.

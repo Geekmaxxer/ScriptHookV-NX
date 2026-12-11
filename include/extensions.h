@@ -16,6 +16,7 @@
 #define SHV_NX_CAP_STATIC_INITIALIZATION (UINT64_C(1) << 11)
 #define SHV_NX_CAP_KEYBOARD_POLLING (UINT64_C(1) << 12)
 #define SHV_NX_CAP_MODEL_LEASES (UINT64_C(1) << 13)
+#define SHV_NX_CAP_LOCAL_OBJECTS (UINT64_C(1) << 14)
 #define SHV_NX_TARGET_INFO_ABI_VERSION 1u
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +35,7 @@ typedef enum ShvNxKeyFlags {
     ShvNxKey_Released = 4u
 } ShvNxKeyFlags;
 typedef uint64_t ShvNxModelLease;
+typedef uint64_t ShvNxLocalObject;
 typedef enum ShvNxModelState {
     ShvNxModel_Unavailable = 0,
     ShvNxModel_Loading = 1,
@@ -75,6 +77,9 @@ typedef struct ShvNxExtensions {
     bool (*request_model)(void*,Hash,ShvNxModelLease*);
     ShvNxModelState (*model_status)(void*,ShvNxModelLease);
     bool (*release_model)(void*,ShvNxModelLease);
+    ShvNxLocalObject (*create_object)(void*,ShvNxModelLease,Vector3);
+    Object (*object_handle)(void*,ShvNxLocalObject);
+    bool (*delete_object)(void*,ShvNxLocalObject);
 } ShvNxExtensions;
 
 SHV_NX_API bool shvPluginBindExtensions(const ShvNxExtensions* extensions);
@@ -107,6 +112,10 @@ SHV_NX_API bool scriptGetKeyState(uint32_t virtual_key,uint32_t* flags);
 SHV_NX_API bool scriptRequestModel(Hash model,ShvNxModelLease* lease);
 SHV_NX_API ShvNxModelState scriptModelStatus(ShvNxModelLease lease);
 SHV_NX_API bool scriptReleaseModel(ShvNxModelLease lease);
+// Only objects created with a ready lease are managed. Zero means unavailable.
+SHV_NX_API ShvNxLocalObject scriptCreateLocalObject(ShvNxModelLease lease, Vector3 position);
+SHV_NX_API Object scriptLocalObjectHandle(ShvNxLocalObject object);
+SHV_NX_API bool scriptDeleteLocalObject(ShvNxLocalObject object);
 // PNG assets are read from assets/<plugin-id>/<filename>. IDs are per-owner.
 SHV_NX_API int createTexture(const char* filename);
 SHV_NX_API bool drawTextureChecked(const ShvNxTextureDraw* draw);

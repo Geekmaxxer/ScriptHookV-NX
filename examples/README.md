@@ -6,6 +6,9 @@ The source examples use unique plugin IDs and document their observable results.
 | Path | Purpose |
 | --- | --- |
 | `tutorials/` | Basic plugins, settings, input/rendering and NSC providers |
+| `callback-lifecycle/` | Render and presentation registration, replacement and removal during dispatch |
+| `model-leases/` | Shared streaming requests and restart cleanup |
+| `local-objects/` | Temporary local prop ownership and deletion across cancellation and restart |
 | `numeric-xml/` | Decimal validation and typed XML/settings workflow |
 | `ini-presets/` | Mutable UTF-8 INI configuration, repeated/multiline values, verified saving and reloading |
 | `write-streams/` | Binary/update/append C output, hole zeroing, checked file formatting and direct XML save/load |

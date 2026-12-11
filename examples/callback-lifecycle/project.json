@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "kind": "nro",
+  "id": "callback-lifecycle",
+  "sources": ["main.cpp"],
+  "includes": []
+}

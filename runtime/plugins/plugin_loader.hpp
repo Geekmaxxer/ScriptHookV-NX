@@ -34,7 +34,7 @@ public:
     static void RecordTime(void* owner,uint32_t kind,uint64_t ticks);
     static bool GetTiming(uint32_t idx,uint32_t kind,uint64_t& calls,uint64_t& totalUs,uint64_t& worstUs);
     static void CallbackFailed();
-    // Shared accounting for transient image decoding and retained GPU textures.
+    // Shared accounting for plugin allocations, engine resources and metadata.
     static bool ReserveExtraMemory(size_t bytes);
     static void ReleaseExtraMemory(size_t bytes);
 };

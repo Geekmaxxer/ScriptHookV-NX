@@ -2,7 +2,7 @@
 #include "plugin_heap.hpp"
 #include "plugin_loader.hpp"
 #include "../core/memory.hpp"
-#include "../core/slot_store.hpp"
+#include "plugin_metadata.hpp"
 #include "../script/script_manager.hpp"
 
 namespace ScriptHook {
@@ -28,17 +28,6 @@ SlotStore<Owner, 16> owners;
 uint64_t next_serial = 1;
 size_t metadata_bytes;
 
-template<class Store> bool ensure(Store& store, size_t index) {
-    if (index < store.Capacity()) return true;
-    constexpr size_t bytes = (sizeof(typename Store::Page) + 4095) & ~size_t(4095);
-    if (!PluginLoader::ReserveExtraMemory(bytes)) return false;
-    const auto before = RuntimeConfig::MetadataBytes();
-    const bool ready = store.Ensure(index);
-    if (RuntimeConfig::MetadataBytes() == before) PluginLoader::ReleaseExtraMemory(bytes);
-    else metadata_bytes += bytes;
-    return ready;
-}
-
 Owner* owner(void* token, bool create = false) {
     if (!token) return nullptr;
     for (auto& value : owners) if (value.token == token) return &value;
@@ -48,7 +37,7 @@ Owner* owner(void* token, bool create = false) {
         return &value;
     }
     const auto next = owners.Capacity();
-    if (!ensure(owners, next)) return nullptr;
+    if (!PluginMetadata::Ensure(owners, next, metadata_bytes)) return nullptr;
     owners[next].token = token;
     return &owners[next];
 }
@@ -124,7 +113,7 @@ ShvNxResourceHandle PluginResources::Register(void* token, ShvNxResourceCleanup 
     }
     Entry* entry = state->available;
     if (!entry) {
-        if (!ensure(state->entries, state->used)) {
+        if (!PluginMetadata::Ensure(state->entries, state->used, metadata_bytes)) {
             failure(state);
             return 0;
         }
