@@ -42,6 +42,10 @@ def summarize(path):
     if not lines or not lines[0].startswith('ScriptHookV-NX'): raise ValueError('Expected a ScriptHookV-NX loader report')
     report = dict(header=lines[0], global_values={}, plugins=[], notes=[])
     current = report['global_values']
+    # A full loader buffer can end with the trailer attached to a partial field.
+    marker = 'report_clipped=1'
+    if len(lines) > 1 and lines[-1].endswith(marker) and lines[-1] != marker:
+        lines[-1] = marker
     for line in lines[1:]:
         if '=' not in line: continue
         key, value = line.split('=', 1)
@@ -55,7 +59,7 @@ def summarize(path):
         report['notes'].append('The loader report is clipped. Plugin details may be incomplete.')
     failures = counter(globals_, 'cleanup_failures')
     if failures:
-        report['notes'].append(f'The runtime recorded {failures} cleanup failures during this session.')
+        report['notes'].append(f'Cleanup failures recorded during this session: {failures}.')
     for plugin in report['plugins']:
         try: error = int(plugin.get('error', '0'), 0)
         except ValueError: error = -1

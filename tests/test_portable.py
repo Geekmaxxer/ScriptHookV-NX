@@ -288,7 +288,7 @@ class PortableTests(unittest.TestCase):
             self.assertNotIn('report_clipped', result['plugins'][-1])
             notes = '\n'.join(result['notes'])
             self.assertIn('report is clipped', notes)
-            self.assertIn('2 cleanup failures', notes)
+            self.assertIn('Cleanup failures recorded during this session: 2', notes)
             self.assertIn('pending.nro: inactive with local_objects=10, model_leases=1', notes)
             self.assertIn('failed.nro: restart blocked by unresolved local objects', notes)
             self.assertIn('blocked.nro: restart blocked by unresolved model leases', notes)
@@ -296,6 +296,14 @@ class PortableTests(unittest.TestCase):
             self.assertIn('blocked.nro: resource_failures=2', notes)
             for filename in ('active.nro', 'retained.nro', 'unknown.nro'):
                 self.assertNotIn(filename, notes)
+
+    def test_clipped_report_discards_partial_trailing_field(self):
+        with tempfile.TemporaryDirectory() as name:
+            path = Path(name) / 'loader-report.txt'
+            path.write_text('ScriptHookV-NX\nplugin=partreport_clipped=1\n')
+            clipped = summarize(path)
+            self.assertEqual(clipped['plugins'], [])
+            self.assertEqual(clipped['global_values']['report_clipped'], '1')
 
     def test_timing_summary_preserves_plugin_attribution_and_units(self):
         with tempfile.TemporaryDirectory() as name:
