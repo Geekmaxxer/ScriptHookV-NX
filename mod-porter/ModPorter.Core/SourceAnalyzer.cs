@@ -139,12 +139,19 @@ public static partial class SourceAnalyzer {
                     "fopen" or "ofstream" or "ifstream" or "filesystem" or "GetPrivateProfileIntA" or "GetPrivateProfileStringA" or "WritePrivateProfileStringA" or "CSimpleIniA" => "File/settings code needs the SDK's namespaced storage helpers.",
                     "vector" or "map" or "unordered_map" or "string" or "thread" or "mutex" or "malloc" or "free" or "new" or "delete" or "throw" or "try" => "Hosted library, heap allocation or exception dependency requires review for the freestanding SDK.",
                     "nativeInit" or "nativePush64" or "nativeCall" or "invoke" => "Raw native calls need verified Switch hashes and argument contracts.",
-                    "getGameVersion" or "GetGameVersion" => "PC executable-version guards cannot use a fabricated PC build number on Switch.",
+                    "getGameVersion" or "GetGameVersion" => "This guard uses the PC executable version.",
                     "BytePattern" or "HookManager" => "Executable signatures require a separate Switch implementation.",
                     "Sleep" => "Windows Sleep must be replaced by cooperative WAIT inside ScriptMain.",
                     _ => null
                 };
-                if (reason != null) Add(Severity.Blocker, "API_" + id.ToUpperInvariant(), file.RelativePath, tok.Line, reason, id == "Sleep" ? "Enable the cooperative Sleep adapter, then review its call context." : "Adapt this dependency in the copied project and analyze again.");
+                if (reason != null) {
+                    string action = id switch {
+                        "Sleep" => "Enable the cooperative Sleep adapter, then review its call context.",
+                        "getGameVersion" or "GetGameVersion" => "Use scriptGetTargetInfo to select layout data audited for the Switch executable. Skip the feature if the query fails or the build is unknown.",
+                        _ => "Adapt this dependency in the copied project and analyze again."
+                    };
+                    Add(Severity.Blocker, "API_" + id.ToUpperInvariant(), file.RelativePath, tok.Line, reason, action);
+                }
                 if (id is "getGlobalPtr" or "getScriptHandleBaseAddress") Add(Severity.Review, "NX_MEMORY_LAYOUT", file.RelativePath, tok.Line, "The SDK exposes validated Switch pointers, but PC global indices and entity offsets are not portable.", "Verify every index and offset for the selected Switch build. Reacquire entity pointers after waits or deletion.");
                 if (id is "keyboardHandlerRegister" or "keyboardHandlerUnregister") Add(Severity.Review, "NX_KEYBOARD", file.RelativePath, tok.Line, "USB keyboard callbacks are supported; scan codes use HID usages and no Windows message queue exists.", "Add a controller binding for handheld play and review virtual-key assumptions.");
                 if (id is "presentCallbackRegister" or "renderCallbackRegister") Add(Severity.Review, "NX_RENDER_CONTEXT", file.RelativePath, tok.Line, "Callbacks run in the game script frame and receive an NX frame descriptor.", "Use GTA HUD natives or drawTexture. Do not cast the argument to a DirectX object or call WAIT from callbacks.");

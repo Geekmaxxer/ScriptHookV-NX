@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve keyboard modifier events and reset stale key state after the last listener stops.
+- Provide the PC SDK's cooperative `TERMINATE()` helper and guide Mod Porter users to audited target identity checks.
+
 - Expose the verified game title and executable build ID to plugins.
 - Expose runtime version and scheduler diagnostics through the optional extension table, with fallback on earlier runtimes.
 - Package the stream, INI and target identity examples with a matching runtime build.

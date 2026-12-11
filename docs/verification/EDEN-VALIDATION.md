@@ -26,6 +26,15 @@ for this runtime. The original runtime was restored in Eden after testing.
 
 [Artifact identities and results](../../evidence/eden-validation-20261210/verification.json)
 
+### Input and cooperative termination
+
+A second runtime build verified keyboard press, hold, repeat, release and
+Alt state with Eden keyboard passthrough enabled. The presentation callback
+continued to receive frame data while a worker was parked by `TERMINATE()`.
+The local callback regression covers sided modifier translation, listener
+restart and cancelling the parked worker. The Eden frontend did not deliver
+distinct Right Alt or Shift events in this session. Focus changes remain open.
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the

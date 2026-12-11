@@ -260,7 +260,9 @@ selection. Track those separately from original SDK parity.
 - [x] Provide a verified executable identity for build-dependent plugin code.
 - [x] Provide texture creation/drawing and input and presentation callbacks.
 - [ ] Verify the PC SDK's observable registration, cancellation, texture ordering and callback timing against representative source ports in Eden.
-- [ ] Verify keyboard modifiers, repeat, release and focus behavior on Eden with a supported input route.
+- [x] Verify keyboard press, repeat, release and Alt state through Eden passthrough.
+- [x] Verify that the PC `TERMINATE()` helper parks the calling entry while other work continues.
+- [ ] Verify focus changes and additional sided modifiers through a frontend that forwards those usages.
 - [ ] Determine the platform adaptation needed by plugins that depend on Windows input or Direct3D presentation objects.
 - [ ] Run the NG native coverage audit for the selected substantial ports and verify required behaviors in Eden.
 - [ ] Record feature and behavior parity for the supported title and build.

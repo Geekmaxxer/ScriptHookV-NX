@@ -17,6 +17,10 @@ using namespace ScriptHook::Natives;
 // Call only from ScriptMain (or its callees), never from plugin initialization.
 inline void WAIT(uint32_t milliseconds) { scriptWait(milliseconds); }
 
+// PC SDK compatibility helper. Suspends the entry for the longest supported
+// wait. Use return for normal completion and destructor execution.
+inline void TERMINATE() { WAIT(UINT32_MAX); }
+
 namespace ScriptHook { namespace PluginDetail {
 template <size_t N> constexpr bool ValidId(const char (&id)[N]) {
     if (N < 2 || N > 32 || id[N - 1]) return false;

@@ -79,6 +79,10 @@ scheduler diagnostics through the [extension table](EXTENSIONS.md).
 `scriptRegister`, `scriptUnregister` and `scriptWait` retain their existing C
 signatures. This is a source-port API, not PC ASI/DLL binary compatibility.
 
+`TERMINATE()` follows the PC SDK helper and suspends the current entry for
+`UINT32_MAX` milliseconds. Other entries can continue while it waits.
+To complete the entry and run local destructors, return from its function.
+
 ## Console test
 
 Replace only subsdk5 using the EASY test ZIP. With the current MEGATARD menu,

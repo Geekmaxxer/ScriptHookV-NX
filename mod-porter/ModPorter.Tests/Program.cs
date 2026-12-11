@@ -64,7 +64,10 @@ try {
     Check("Detect missing target registration", () => Must(Analyze(Entry("APPS::APPS_CAR_UNLOCK(\"a\");")).Findings.Any(f => f.Code == "NATIVE_UNREGISTERED")));
     Check("Namespace alias verified per function", () => { var a = Analyze(Entry("GAMEPLAY::GET_GAME_TIMER();")); Must(a.Natives.Single().Name == "MISC::GET_GAME_TIMER" && a.Blockers == 0); });
     Check("PC cheat native needs controller adaptation", () => Must(Analyze(Entry("GAMEPLAY::_HAS_CHEAT_STRING_JUST_BEEN_ENTERED(0);")).Findings.Any(f => f.Code == "PC_CHEAT_INPUT")));
-    Check("PC version guard is not faked", () => Must(Analyze(Entry("getGameVersion();")).Blockers > 0));
+    Check("PC version guards direct ports to the audited target identity", () => {
+        var finding = Analyze(Entry("getGameVersion();")).Findings.Single(f => f.Code == "API_GETGAMEVERSION");
+        Must(finding.Severity == Severity.Blocker && finding.Action.Contains("scriptGetTargetInfo"));
+    });
     Check("Full world enumeration uses the NX extension", () => Must(Analyze(Entry("int p[8]; worldGetAllPeds(p,8); worldGetAllVehicles(p,8); worldGetAllObjects(p,8); worldGetAllPickups(p,8);")).Blockers == 0));
     Check("Additional scripts use the NX extension", () => Must(Analyze(Entry("scriptRegisterAdditionalThread(Worker); scriptUnregister(Worker);")).Blockers == 0));
     Check("Global and entity pointers require layout review", () => { var r=Analyze(Entry("getGlobalPtr(10); getScriptHandleBaseAddress(1);")); Must(r.Blockers==0 && r.Findings.Count(f=>f.Code=="NX_MEMORY_LAYOUT")==2); });

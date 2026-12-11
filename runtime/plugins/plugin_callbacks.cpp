@@ -42,6 +42,36 @@ uint32_t virtual_key(uint32_t hid){
     return hid>=224&&hid<=231?modifiers[hid-224]:0;
 }
 KeyboardState previous_keyboard{};uint64_t key_repeat[256];
+
+bool key_down(const KeyboardState& state, uint32_t usage) {
+    return (state.keys[usage >> 6] & (UINT64_C(1) << (usage & 63))) != 0;
+}
+
+void normalize_modifiers(KeyboardState& state) {
+    // The HID modifier word has exact Alt sides but only aggregate Control,
+    // Shift and GUI bits. Keep any explicit side reported in the key bitmap.
+    constexpr uint32_t control = 1u << 0, shift = 1u << 1, left_alt = 1u << 2;
+    constexpr uint32_t right_alt = 1u << 3, gui = 1u << 4;
+    if (key_down(state, 226)) state.modifiers |= left_alt;
+    if (key_down(state, 230)) state.modifiers |= right_alt;
+    if (state.modifiers & left_alt) state.keys[3] |= UINT64_C(1) << (226 - 192);
+    if (state.modifiers & right_alt) state.keys[3] |= UINT64_C(1) << (230 - 192);
+    const auto use_left = [&](uint32_t flag, uint32_t usage) {
+        if ((state.modifiers & flag) && !key_down(state, usage) && !key_down(state, usage + 4))
+            state.keys[3] |= UINT64_C(1) << (usage - 192);
+    };
+    use_left(control, 224);
+    use_left(shift, 225);
+    use_left(gui, 227);
+}
+
+bool extended_key(uint32_t usage) {
+    // Dedicated navigation, keypad divide/Enter, application key and the
+    // right-hand Ctrl/Alt and GUI keys use the extended form on Windows.
+    return usage == 70 || (usage >= 73 && usage <= 82) || usage == 84 ||
+        usage == 88 || usage == 101 || usage == 227 ||
+        usage == 228 || usage == 230 || usage == 231;
+}
 }
 bool PluginCallbacks::Register(void* owner,uint32_t kind,uintptr_t function,uint32_t group,uint32_t control,bool add,uint32_t frame){
     if(!owner||!function||kind>Keyboard||(kind==Control&&(group>2||control>359)))return false;
@@ -83,17 +113,24 @@ void PluginCallbacks::TickInput(uint32_t frame){
         e.down=down;e.value=value;
         if(kind&&e.serial==identity){Call call{};call.snapshot=e;call.input={sizeof(ShvNxInputEvent),frame,e.group,e.control,kind,value};dispatch(e,call);}
     }
-    if(!keyboard)return;
+    if (!keyboard) {
+        // A stopped or unregistered listener must not leak an old key state
+        // into the next listener's first frame.
+        previous_keyboard = {};
+        return;
+    }
     KeyboardState state{};if(!EngineApi::Keyboard(state))return;
+    normalize_modifiers(state);
     for(uint32_t hid=0;hid<256;++hid){
         const auto key=virtual_key(hid);if(!key)continue;
-        const bool down=(state.keys[hid>>6]&(UINT64_C(1)<<(hid&63)))!=0;
-        const bool before=(previous_keyboard.keys[hid>>6]&(UINT64_C(1)<<(hid&63)))!=0;
+        const bool down = key_down(state, hid);
+        const bool before = key_down(previous_keyboard, hid);
         if(down==before&&(!down||now<key_repeat[hid]))continue;
         key_repeat[hid]=now+19200*(down&&!before?500:100);
         for(auto& e:entries)if(e.enabled&&e.function&&e.kind==Keyboard&&e.serial<ceiling&&e.born!=frame){
             Call call{};call.snapshot=e;call.key=key;call.scan=uint8_t(hid);call.up=!down;call.was_down=before;
-            call.alt=(state.modifiers&12)!=0;call.extended=(hid>=73&&hid<=82)||hid==84||hid==88||hid==228||hid==230;
+            call.alt = (state.modifiers & 12) != 0;
+            call.extended = extended_key(hid);
             dispatch(e,call);
         }
     }

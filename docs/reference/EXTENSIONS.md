@@ -183,6 +183,12 @@ or a layout-aware character service. Provide controller bindings for handheld
 use. Capability availability verifies SDK code, not that a keyboard is connected. It is optional compatibility support, not a Switch
 release test requirement.
 
+The runtime uses exact Alt sides and any sided key usages the device supplies.
+For aggregate Control, Shift or GUI state with no sided usage, it reports the
+left-hand key. Press and release events depend on the input snapshots received
+from the platform. With Eden, enable keyboard passthrough and keep a controller
+binding for keys that the frontend intercepts.
+
 The matching `*Unregister` calls remove registrations. There are 16 callback
 bindings per plugin, 128 overall, shared across callback types. Additions made
 during a callback start later; removal and stop disable future calls. Callback

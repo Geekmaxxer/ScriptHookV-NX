@@ -61,5 +61,27 @@
   "prior_streams_ini_runtime_sha256": "174ad27581792b81a496f9dd4ca1cd0181841c6a2a3aff670db5178539307ddc",
   "independent_file_validation": true,
   "scope": "Direct story-mode launch and natural completion under Eden. Manual cancellation, MG Menu UI, performance limits and physical hardware pending.",
-  "kit_sha256": "e9d53fc7a126ee37b39409f3972758a1001c2528bd1e14b90f26b17c7d3cc521"
+  "kit_sha256": "e9d53fc7a126ee37b39409f3972758a1001c2528bd1e14b90f26b17c7d3cc521",
+  "input_and_lifecycle": {
+    "runtime_sha256": "8f1ebfaec2e192b3476fa76b3ba8d9c874d3a2e2390109d8f8faf6c4c650b5da",
+    "runtime_nso_build_id": "f6fcc3035cf5a5c3898fa24e02c0081384ec7b6c",
+    "nro_sha256": "62bc22970b6d3045f6074a977b70b76098737c2bc24424a95968754b211c7200",
+    "loader_sha256": "655c1db7c1a2efdc200ea226c308cc550d43de7ed74fdc7c63cdf15d03cb087d",
+    "result": {
+      "keyboard_ready": 1,
+      "registered": 1,
+      "a_press": 2,
+      "a_repeat": 6,
+      "a_release": 2,
+      "left_alt": 2,
+      "right_alt": 0,
+      "shift": 0,
+      "alt_on_a": 2,
+      "rendered": 2323,
+      "parked": 1,
+      "resumed_after_terminate": 0
+    },
+    "modeled_callback_regressions": 25,
+    "scope": "Eden with keyboard passthrough. Press, hold, release, Alt state, presentation callback and longest cooperative wait. Distinct right Alt, Shift, focus, and physical hardware remain unverified."
+  }
 }
