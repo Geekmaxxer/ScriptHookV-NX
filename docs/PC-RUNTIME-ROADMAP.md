@@ -264,7 +264,8 @@ selection. Track those separately from original SDK parity.
 - [x] Verify that the PC `TERMINATE()` helper parks the calling entry while other work continues.
 - [ ] Verify focus changes and additional sided modifiers through a frontend that forwards those usages.
 - [ ] Determine the platform adaptation needed by plugins that depend on Windows input or Direct3D presentation objects.
-- [ ] Run the NG native coverage audit for the selected substantial ports and verify required behaviors in Eden.
+- [x] Inventory qualified native references and namespace-imported candidates for pinned MenyooSP and GTAVSpeedo sources.
+- [ ] Resolve native calls against the selected port's compiled source and verify required behaviors in Eden.
 - [ ] Record feature and behavior parity for the supported title and build.
 
 ## 9. Menyoo source-port gate

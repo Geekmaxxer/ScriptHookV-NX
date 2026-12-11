@@ -63,6 +63,33 @@ try {
     Check("Detect unknown native", () => Must(Analyze(Entry("PLAYER::NOT_A_REAL_NATIVE();")).Findings.Any(f => f.Code == "NATIVE_UNKNOWN")));
     Check("Detect missing target registration", () => Must(Analyze(Entry("APPS::APPS_CAR_UNLOCK(\"a\");")).Findings.Any(f => f.Code == "NATIVE_UNREGISTERED")));
     Check("Namespace alias verified per function", () => { var a = Analyze(Entry("GAMEPLAY::GET_GAME_TIMER();")); Must(a.Natives.Single().Name == "MISC::GET_GAME_TIMER" && a.Blockers == 0); });
+    Check("Native namespace candidates follow nested includes and lexical scope", () => {
+        var input = InputLoader.Load(Zip(
+            ("main.cpp", "#include \"outer.h\"\nvoid ScriptMain() {\nPLAYER_PED_ID();\n{ using namespace ::CAM; CREATE_CAM(nullptr, false); }\nCREATE_CAM(nullptr, false);\nusing namespace APPS;\nAPP_GET_INT(nullptr);\nAPPS_CAR_UNLOCK(nullptr);\nobject.PLAYER_PED_ID();\nPLAYER::PLAYER_PED_ID();\n}\n"),
+            ("outer.h", "#pragma once\n#include \"inner.h\"\n"),
+            ("inner.h", "#pragma once\n#include \"outer.h\"\nusing namespace PLAYER;\n"),
+            ("unrelated.cpp", "void Example() { PLAYER_PED_ID(); }")));
+        var report = SourceAnalyzer.Analyze(input, catalog);
+        var candidates = report.Natives.Where(n => n.Unqualified).ToArray();
+        Must(report.Blockers == 0 && candidates.Select(n => n.Line).SequenceEqual(new[] { 3, 4, 7, 8 }));
+        Must(candidates.All(n => n.File == "main.cpp"));
+        Must(candidates[1].Name == "CAMERA::CREATE_CAM" && !candidates[3].Registered);
+        Must(report.Natives.Single(n => !n.Unqualified).Line == 10);
+        Must(report.ToMarkdown().Contains("candidate from namespace import"));
+    });
+    Check("Port preserves unresolved namespace imports for compiler review", () => {
+        var input = InputLoader.Load(Source("#include \"script.h\"\nusing namespace ::CAM;\nvoid ScriptMain() { CREATE_CAM(\"DEFAULT_SCRIPTED_CAMERA\", false); WAIT(0); }\n"));
+        var result = PortProject.Create(input, catalog, sdk, Path.Combine(scratch, "namespace-import"), new("namespace-import"));
+        Must(File.ReadAllText(Path.Combine(result.Directory, "src/main.cpp")).Contains("using namespace ::CAM;"));
+        Must(result.Report.Natives.Single().Name == "CAMERA::CREATE_CAM");
+    });
+    Check("Native report surfaces omitted candidates without losing qualified references", () => {
+        var code = "#include \"script.h\"\nusing namespace PLAYER;\nvoid ScriptMain(){\n" +
+            string.Concat(Enumerable.Repeat("PLAYER_PED_ID();\n", 8200)) + "PLAYER::PLAYER_PED_ID();}\n";
+        var report = Analyze(code);
+        Must(report.Natives.Count == 8192 && report.Natives.Count(n => !n.Unqualified) == 1);
+        Must(report.Details["Native references omitted"] == "9");
+    });
     Check("PC cheat native needs controller adaptation", () => Must(Analyze(Entry("GAMEPLAY::_HAS_CHEAT_STRING_JUST_BEEN_ENTERED(0);")).Findings.Any(f => f.Code == "PC_CHEAT_INPUT")));
     Check("PC version guards direct ports to the audited target identity", () => {
         var finding = Analyze(Entry("getGameVersion();")).Findings.Single(f => f.Code == "API_GETGAMEVERSION");

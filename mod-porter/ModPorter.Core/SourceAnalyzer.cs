@@ -86,19 +86,30 @@ public static partial class SourceAnalyzer {
         var selectedSet = selected?.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<SourceFile>(input.Files.Where(f => f.IsTranslationUnit && (selectedSet == null || selectedSet.Contains(f.RelativePath))));
         var reachable = new Dictionary<string, SourceFile>(StringComparer.OrdinalIgnoreCase);
+        var localIncludes = new Dictionary<string, List<(int Position, string Path)>>(StringComparer.OrdinalIgnoreCase);
         while (pending.Count > 0) {
             var f = pending.Dequeue(); if (!reachable.TryAdd(f.RelativePath, f) || IsVendorHeader(f)) continue;
+            var includes = new List<(int Position, string Path)>();
+            localIncludes.Add(f.RelativePath, includes);
             string code = CppLexer.CodeOnly(f.Text);
             foreach (Match match in Includes().Matches(f.Text)) {
                 int hash = f.Text.IndexOf('#', match.Index, match.Length);
                 if (hash < 0 || code[hash] != '#') continue;
                 string inc = match.Groups[2].Value;
                 if (match.Groups[1].Value == "<" && (SdkHeaders.Contains(Path.GetFileName(inc)) || inc.StartsWith("shv/", StringComparison.OrdinalIgnoreCase))) continue;
-                var resolved = ResolveInclude(f, inc, input.Files); if (resolved != null) pending.Enqueue(resolved);
+                var resolved = ResolveInclude(f, inc, input.Files);
+                if (resolved != null) {
+                    pending.Enqueue(resolved);
+                    if (!resolved.IsTranslationUnit) includes.Add((hash, resolved.RelativePath));
+                }
             }
         }
         var files = reachable.Values.ToList();
         var report = new AnalysisReport { Input = input.Path, TargetBuild = catalog.TargetBuild };
+        const int nativeLimit = 8192;
+        int qualifiedReferences = 0, importedReferences = 0, importedUnregistered = 0;
+        var imports = new NativeImports(catalog, NamespaceAliases, localIncludes, reachable);
+        var imported = new List<NativeUse>();
         report.TranslationUnits = files.Where(f => f.IsTranslationUnit).Select(f => f.RelativePath).ToList();
         report.SourceHashes = files.ToDictionary(f => f.RelativePath, f => f.Sha256);
         string entryName = DiscoverEntry(files);
@@ -114,7 +125,8 @@ public static partial class SourceAnalyzer {
             var dlls = DllEntries(file, entryName); string code = CppLexer.CodeOnly(file.Text);
             foreach (var dll in dlls) {
                 Add(dll.Standard ? Severity.Review : Severity.Blocker, dll.Standard ? "DLL_ENTRY" : "DLL_CUSTOM_INIT", file.RelativePath, Line(file.Text, dll.Start), dll.Standard ? "Windows DllMain registration must be replaced with an NX lifecycle descriptor." : "DllMain contains custom initialization or cleanup.", dll.Standard ? "Enable standard entry-point adaptation to preserve additional scripts and callbacks. Review callback bodies for Switch platform dependencies." : "Move required initialization into an explicit NX initializer and provide a Switch cleanup strategy before building.");
-                code = code[..dll.Start] + new string(' ', dll.End - dll.Start) + code[dll.End..];
+                string blank = Regex.Replace(code[dll.Start..dll.End], @"[^\r\n]", " ");
+                code = code[..dll.Start] + blank + code[dll.End..];
             }
             foreach (Match match in Includes().Matches(file.Text)) {
                 // Ignore include-like text inside comments, strings and raw strings.
@@ -167,7 +179,8 @@ public static partial class SourceAnalyzer {
                 if (!catalog.Entries.TryGetValue(name, out var native)) Add(Severity.Blocker, "NATIVE_UNKNOWN", file.RelativePath, t.Line, "No exact Switch wrapper for " + t.Text + "::" + tokens[i + 2].Text, "Choose a verified Switch equivalent and audit its signature. No speculative hash replacement is applied.");
                 else {
                     if (name != sourceName) Add(Severity.Info, "LEGACY_NATIVE_ALIAS", file.RelativePath, t.Line, sourceName + " maps to " + name, "The selected Switch declaration supplies its own verified target hash and signature.");
-                    if (report.Natives.Count < 8192) report.Natives.Add(new(native.Name, native.Hash, native.Signature, native.Registered, file.RelativePath, t.Line));
+                    qualifiedReferences++;
+                    if (report.Natives.Count < nativeLimit) report.Natives.Add(new(native.Name, native.Hash, native.Signature, native.Registered, file.RelativePath, t.Line));
                     if (!native.Registered) Add(Severity.Blocker, "NATIVE_UNREGISTERED", file.RelativePath, t.Line, "Target registration not found for " + native.Name, "Isolate this call or choose a registered native; wrapper existence alone is insufficient.");
                     if (ns != t.Text) Add(Severity.Info, "NAMESPACE_ALIAS", file.RelativePath, t.Line, t.Text + " maps to " + ns + " for " + native.Name, "Only the namespace spelling is changed. The compiler checks the Switch signature.");
                     if (native.Name is "SYSTEM::WAIT" or "SCRIPT::TERMINATE_THIS_THREAD") Add(Severity.Blocker, "BORROWED_CONTEXT", file.RelativePath, t.Line, "Game script termination/wait cannot control an NRO's borrowed VM context.", "Use cooperative WAIT or return from ScriptMain.");
@@ -175,10 +188,29 @@ public static partial class SourceAnalyzer {
                 }
             }
             if (tokens.Any(t => t.Text == "reinterpret_cast")) Add(Severity.Review, "POINTER_LAYOUT", file.RelativePath, 1, "Pointer casts may depend on PC engine layouts.", "Review every cast and structure against the target; no automatic pointer-layout conversion is attempted.");
+            foreach (var (at, native) in imports.Find(file.RelativePath, tokens)) {
+                importedReferences++;
+                if (!native.Registered) importedUnregistered++;
+                if (imported.Count < nativeLimit) {
+                    imported.Add(new(native.Name, native.Hash, native.Signature, native.Registered, file.RelativePath, at.Line) { Unqualified = true });
+                }
+            }
+        }
+        report.Natives.AddRange(imported.Take(nativeLimit - report.Natives.Count));
+        if (importedReferences > 0) {
+            Add(Severity.Review, "NATIVE_NAMESPACE_IMPORT", "", 0,
+                "Unqualified candidates are matched by name against known imported native namespaces. Overloads, local functions and preprocessor conditions can change the result.",
+                "Check the candidate locations and registrations, then use Check C++ to resolve the actual call.");
         }
         report.Details["Source files"] = report.TranslationUnits.Count.ToString();
         report.Details["Input files omitted"] = input.SkippedFiles.Count.ToString();
         report.Details["Native references"] = report.Natives.Count.ToString();
+        report.Details["Qualified native references"] = qualifiedReferences.ToString();
+        report.Details["Unqualified native candidates"] = importedReferences.ToString();
+        if (importedUnregistered > 0)
+            report.Details["Unqualified candidates without target registration"] = importedUnregistered.ToString();
+        if (qualifiedReferences + importedReferences > report.Natives.Count)
+            report.Details["Native references omitted"] = (qualifiedReferences + importedReferences - report.Natives.Count).ToString();
         report.Details["Entry function"] = entryName;
         report.Details["Compatibility basis"] = "Exact Switch build, native/data contracts, dependencies and required assets; release date alone is not a compatibility rule.";
         string? descriptorId = DescriptorId(files);

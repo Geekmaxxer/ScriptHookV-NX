@@ -7,7 +7,10 @@ namespace ModPorter.Core;
 
 public enum Severity { Info, Review, Blocker }
 public sealed record Finding(Severity Severity, string Code, string File, int Line, string Message, string Action);
-public sealed record NativeUse(string Name, string Hash, string Signature, bool Registered, string File, int Line);
+public sealed record NativeUse(string Name, string Hash, string Signature, bool Registered, string File, int Line) {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unqualified { get; init; }
+}
 public sealed record SourceFile(string RelativePath, string Text, string Sha256) {
     public bool IsTranslationUnit => InputLoader.SourceExtensions.Contains(Path.GetExtension(RelativePath));
     [JsonIgnore] public byte[]? OriginalBytes { get; init; }
@@ -42,7 +45,10 @@ public sealed class AnalysisReport {
         foreach (var f in Findings) s.AppendLine($"\n## {f.Severity}: {f.Code}\n\n{f.File}:{f.Line} — {f.Message}\n\n{f.Action}");
         if (Natives.Count > 0) {
             s.AppendLine("\n## Native references\n");
-            foreach (var n in Natives) s.AppendLine($"- `{n.Signature}` — {n.Hash}; registration {(n.Registered ? "present" : "not found")}; {n.File}:{n.Line}");
+            foreach (var n in Natives) {
+                string kind = n.Unqualified ? " — candidate from namespace import" : "";
+                s.AppendLine($"- `{n.Signature}` — {n.Hash}; registration {(n.Registered ? "present" : "not found")}; {n.File}:{n.Line}{kind}");
+            }
         }
         return s.ToString();
     }

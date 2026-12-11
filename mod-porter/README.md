@@ -22,6 +22,12 @@ Edit the generated `src` files to address findings, then reopen `project.json`.
 **Check C++** runs the actual compiler for syntax, native signatures and active
 conditional code without producing a binary. Source findings remain a separate
 review of unsupported APIs and dependencies.
+
+Export a Findings report to review native call sites and target registration.
+The report includes candidate matches for unqualified calls brought into scope
+by `using namespace` directives, including imports from local headers.
+Candidate matches use the SDK index and can include overloads or names shadowed
+by project code. Use **Check C++** to resolve calls and verify signatures.
 Original bytes, recorded edits and fingerprints remain in the project. Each build
 gets a new output folder and compiler log.
 

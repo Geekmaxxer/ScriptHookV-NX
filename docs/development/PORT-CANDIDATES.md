@@ -41,6 +41,12 @@ contains PC pattern scans, patches and layout assumptions. getGlobalPtr and
 entity pointers do not make those offsets portable. Hosted strings/containers,
 filesystem/XML/settings, rendering assets and Windows services also need review.
 
+The [Mod Porter](../../mod-porter/README.md) inventory found 45 qualified
+references and 4,210 unqualified candidates across 1,051 distinct candidate
+native names in this revision. The candidate names have target registrations.
+The inventory depends on lexical namespace imports and the matched SDK index.
+Compiler resolution and Eden behavior checks are required for a port.
+
 A practical migration sequence is:
 
 1. Establish an NX entry/lifecycle, allocation strategy, resource footprint and
