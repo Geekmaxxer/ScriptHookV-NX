@@ -150,11 +150,12 @@ Successfully admitted metadata pages remain accounted and reusable after an
 upload failure. A rejected allocation does not consume its budget reservation.
 The charge is not a measured total GPU footprint.
 
-There are still 128 simultaneous draw instances and 64 instance indices per
-texture. Cached images do not all need to be drawn at once. The candidate keeps
-the extension/API layouts, PNG limits and audited engine calls unchanged. Its
-[local verification](../verification/TEXTURE-CATALOG1.md) covers 160 images in one
-plugin; larger caches and the rebuilt runtime require their own physical acceptance.
+The draw queue holds 128 instances inline and grows in pages of 64 under
+the shared plugin budget. The PC SDK's 64 indices per texture still apply.
+Redrawing an existing instance updates it in place unless its layer changes.
+Completed and expired instances return their slots to the queue. Queue
+admission and rendering are separate: the engine can decline a draw when
+its shared HUD rectangle buffer fills.
 Cached textures stay resident until GTA exits; repeated creates and restarts
 reuse them. Kill removes queued draws, not cached GPU resources. To replace an
 image file during testing, restart GTA. Rendering stops submitting sprites when

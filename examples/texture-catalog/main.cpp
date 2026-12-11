@@ -4,7 +4,7 @@
 namespace {
 constexpr unsigned TextureCount = 80;
 int textures[TextureCount];
-unsigned run, loaded, failed, frames, stop_count;
+unsigned run, loaded, failed, frames, stop_count, simultaneous;
 bool duplicates_verified, retained_verified;
 
 void Filename(unsigned index, char (&name)[11]) {
@@ -20,13 +20,14 @@ void Report() {
         .Add("\nloaded=").UInt(loaded).Add("\ncompleted_frames=").UInt(frames)
         .Add("\nduplicate_ids_verified=").UInt(duplicates_verified)
         .Add("\nretained_ids_verified=").UInt(retained_verified)
-        .Add("\nstop_count=").UInt(stop_count).Add("\n");
+        .Add("\nstop_count=").UInt(stop_count)
+        .Add("\nsimultaneous_queued=").UInt(simultaneous).Add("\n");
     if (report.Complete()) (void)scriptSaveFile("result.txt", report.CStr(), report.Size());
 }
 
 void Main() {
     ++run;
-    loaded = failed = frames = 0;
+    loaded = failed = frames = simultaneous = 0;
     duplicates_verified = retained_verified = true;
     if (!(getScriptHookCapabilities() & SHV_NX_CAP_CUSTOM_TEXTURES)) {
         failed = 1;
@@ -46,6 +47,19 @@ void Main() {
         WAIT(0);
     }
     if (loaded == TextureCount) {
+        // Queue every image twice in one frame, including the highest valid
+        // per-texture index. Subsequent frames reuse the released slots.
+        for (unsigned i = 0; i < TextureCount * 2; ++i) {
+            const ShvNxTextureDraw tile = {
+                textures[i % TextureCount], i < TextureCount ? 0 : 63, int32_t(i % 5), 0,
+                .035f, .046f, .5f, .5f,
+                .16f + float(i % 16) * .045f, .19f + float(i / 16) * .066f,
+                .125f, 1.f, 1.f, 1.f, 1.f, .75f
+            };
+            if (drawTextureChecked(&tile)) ++simultaneous;
+            else ++failed;
+        }
+        WAIT(0);
         for (; frames < 360; ++frames) {
             const unsigned first = ((frames / 36) % 5) * 16;
             for (unsigned cell = 0; cell < 16; ++cell) {

@@ -261,6 +261,7 @@ selection. Track those separately from original SDK parity.
 - [x] Provide a verified executable identity for build-dependent plugin code.
 - [x] Provide texture creation/drawing and input and presentation callbacks.
 - [ ] Verify the PC SDK's observable registration, cancellation, texture ordering and callback timing against representative source ports in Eden.
+- [x] Grow the texture draw queue within the plugin budget and verify 160 simultaneous submissions in Eden.
 - [x] Verify keyboard press, repeat, release and Alt state through Eden passthrough.
 - [x] Verify that the PC `TERMINATE()` helper parks the calling entry while other work continues.
 - [ ] Verify focus changes and additional sided modifiers through a frontend that forwards those usages.

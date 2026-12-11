@@ -54,6 +54,20 @@ Published modules retain their resident lifetime.
 
 [Runtime and probe hashes](../../evidence/eden-validation-20261210/static-initialization.json)
 
+## Expanded texture draw queue
+
+The texture catalogue example loaded 80 PNGs and queued 160 instances in
+one frame, including index 63 on each texture. It then completed 360
+animation frames and ran its stop callback. Eden reported no loader errors
+and 16 KiB of admitted texture metadata. This verifies queue admission,
+metadata growth and script completion. GPU frame capture and the expanded
+workload's physical Switch acceptance remain open.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Runtime `subsdk5` | `3129541aaa43b4d23e1e9e215f8c7c3eb9192e4decfb65b38779ad5220f29925` |
+| `texture-catalog.nro` | `97d43f0a6e5664276e3829147fb2e4e0c8b165a2608798dd6c77af0923732cc3` |
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the
