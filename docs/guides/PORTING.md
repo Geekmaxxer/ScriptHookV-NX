@@ -24,6 +24,11 @@ plugin developers do not need extracted game files or the core's private build i
 
 ## Entry point and familiar syntax
 
+When porting plugins that use the PC SDK's `getGameVersion()` to select
+offsets or global indices, query the verified title and NSO build ID through
+`scriptGetTargetInfo()` and select data audited for that executable.
+[PC Script Hook V](https://www.dev-c.com/gtav/scripthookv/) · [NX extensions](../reference/EXTENSIONS.md)
+
 Include `script.h`, keep your `void ScriptMain()` function, and add
 `SHV_NX_PLUGIN("unique-id", ScriptMain)` once after the function. Calls such as
 `PLAYER::PLAYER_ID()` and `MISC::GET_GAME_TIMER()` use the supplied target wrappers.

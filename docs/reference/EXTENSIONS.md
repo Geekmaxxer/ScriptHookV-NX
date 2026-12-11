@@ -1,17 +1,14 @@
 # SDK extensions ABI 1
 
-The unreleased [Plugin Memory Test 1](../verification/PLUGIN-MEMORY1.md) adds a separate sized
-memory ABI 1 table through `shvPluginBindMemory`, plus capability bit 8. It does
-not enlarge `ShvNxExtensions` or inherit the console acceptance described below.
-Check `scriptMemoryAvailable()` before using it. Existing optional extensions
-and memory service bindings are independent.
+The [memory service](../verification/PLUGIN-MEMORY1.md) binds independently
+through `shvPluginBindMemory`. Check `scriptMemoryAvailable()` before using it.
 
-SDK Parity Test 1 adds these interfaces without changing the original 136-byte
+These interfaces retain the original 136-byte
 `ShvNxApi` or 40-byte plugin descriptor. Existing ABI 1 NROs remain supported.
 New shims expose an optional `shvPluginBindExtensions` export; the runtime binds
 it before initialization. Query `getScriptHookCapabilities()` before using an
 optional feature. Older runtimes return no extension capabilities through the
-new shim. The original caller, scheduler and plugin ABI numbers remain 1.
+new shim. The caller, scheduler and plugin ABI numbers remain 1.
 
 The implementation has local ARM64 regression coverage and [matched Switch
 acceptance](../../evidence/sdk-parity-test1-20261022/hardware-20261022/console-acceptance.json).
@@ -21,6 +18,30 @@ confirm ped/vehicle/object enumeration and player/global pointer availability.
 Dynamic pool counts are confirmed during gameplay. Controller input is the
 release requirement; USB keyboard support is optional. Separate alpha/expiry and
 instrumented performance measurements remain outside that console acceptance.
+
+## Target identity and runtime diagnostics
+
+Use `scriptGetTargetInfo(&target, sizeof(target))` before selecting a table of
+build-specific global indices or entity fields. Call it from the plugin owner
+thread, including during initialization after `shvBindApi`. The result identifies
+the runtime's fingerprint-verified target profile and includes the title ID and
+the full 64-character hexadecimal NSO build ID. Compare the complete build ID
+against an explicit allowlist. PC game version enums describe a different
+executable and cannot validate these offsets.
+
+`getScriptHookVersion()` returns the packed runtime version. `getScriptRuntimeInfo`
+returns the scheduler's shared counters, and `getScriptRuntimeStatus()` returns
+the last scheduler status. Read these immediately after the operation of
+interest. Counters are shared across plugins and wrap at 32 bits.
+
+The original 80-byte extension prefix remains ABI 1. Capability bits
+`SHV_NX_CAP_TARGET_IDENTITY` and `SHV_NX_CAP_RUNTIME_DIAGNOSTICS` describe the
+optional suffix. An unavailable query returns false and leaves the result buffer
+unchanged. Version returns zero and status returns `ScriptRuntime_NoContext`
+when the diagnostics suffix is absent. Size mismatches also leave output
+unchanged. Older NROs continue to use the original prefix.
+
+See the [working plugin example](../../examples/tutorials/target-identity/README.md).
 
 ## Multiple scripts
 

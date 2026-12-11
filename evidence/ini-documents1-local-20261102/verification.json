@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-02",
+  "tests": {
+    "ini_documents": {
+      "passed": 285,
+      "result_sha256": "17010d98086abda4245827daa907be35da5cdfc947919ace6255e218747ff88d"
+    },
+    "profiles": {
+      "passed": 3,
+      "result_sha256": "f6fd1475b065dcbcfe2f1ea4182ead98886f0cbc3b2a877527566ac9102d971c"
+    },
+    "two_probe_kit": {
+      "passed": 17,
+      "result_sha256": "a424e714ce085f27fe327935d2f657e36a6d583760b4e25dd0616f3ad458dfde"
+    }
+  },
+  "arm64_checks_passed": 305,
+  "portable_tests_passed": 44,
+  "runtime_sha256": "174ad27581792b81a496f9dd4ca1cd0181841c6a2a3aff670db5178539307ddc",
+  "runtime_changed": false,
+  "writable_stream_probe_unchanged": true,
+  "ini_nro_sha256": "527bfb8c5aa7c89706401e6ebbbecb34146bcd8a622dd53738249e21f1b4d366",
+  "packaged_files": 19,
+  "guide_only_change_after_kit_execution": true,
+  "isolated_reproduction_completed": true,
+  "scope": "Compiled production ARM64 INI/containers/heap/resource/numeric/file code on unchanged pending kernel; modeled OS/RO/filesystem and outer ticks. Independent Python list/dictionary/standard-INI parser and full preset byte/value models. No physical timing, stack, media or full Menyoo compatibility claim.",
+  "limits_verified": [
+    "1024 records and complete standard-parser values",
+    "UTF8/BOM/CRLF, repeated/multiline/empty/global sections and typed bounds",
+    "Parse/copy/output allocation refusal and retained complete data",
+    "Input/text/entry/section data limits; metadata/global budget remains separate",
+    "Chunked load parse/short-read/cancel retention and peer owner isolation",
+    "264-entry exact two-probe workload, three cancellation phases and input-conflict recovery"
+  ],
+  "bulk_trial_limit": "Initial 2000 and 1024 record trials exceeded 50 million local emulator instructions without completed acceptance. Final 1024-record verification uses a 200 million allowance; no physical duration is inferred. Key/value storage was consolidated into one owned allocation per record.",
+  "source_hashes": {
+    "include/shv/ini_document.h": "1c83126ca1ce4828f968310efc0c1ccddb7f52f48fecbf12b6db58377d8c5807",
+    "include/shv/ini_file.h": "a46ac57c897c0dfbf6f4c54a3a1c53f51b038da896e7b5a980dcf958a64a3883",
+    "examples/ini-presets/main.cpp": "37b442cedcc4c7d09b8b4fab8a0e928b35c4e63ed83eafee0e78b6a3075eb007",
+    "examples/ini-presets/project.json": "4c61a195968a2f72c87f76dcd946e015dc2fc06fe415befbb2b360ce718578f2",
+    "tests/fixtures/plugin_ini_fixture.cpp": "3d56ee3cafcd4c1a94967eb7aa6dca4fd14d077af612dcbe91dd5b6c9ae95e43",
+    "tests/test_ini_documents.py": "0b32cc4d4dd86512a38529e32eb967090f4251d4f89f62c256e0172918532abd",
+    "tests/test_service_batch9_ini.py": "732d623579c55c05c156742ed8fbc74d5cd12e5737def77d5194709562b30d5e"
+  },
+  "switch_runtime_verified": false,
+  "sd_written": false,
+  "isolated_reproduction": {
+    "outside_workspace": true,
+    "source_zip_inventory_verified": true,
+    "runtime_byte_reproducible": true,
+    "both_probe_nros_byte_reproducible": true,
+    "all_batch9_files_byte_reproducible": true,
+    "source_files_verified": 624,
+    "kit_files_verified": 19
+  }
+}

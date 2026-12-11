@@ -1,5 +1,8 @@
 # Verification records
 
+See [Eden validation](EDEN-VALIDATION.md) for target identity, scheduler
+diagnostics, writable streams, INI and older runtime coverage.
+
 Verification records identify the exact implementation, artifact and test scope.
 Compilation, structural checks, local ARM64 execution and physical Switch gameplay
 are separate stages. Historical records remain immutable.
@@ -13,6 +16,7 @@ are separate stages. Historical records remain immutable.
 | Fallible hash maps and owned registries | [Hash-map candidate](HASH-MAP1.md) | Batch 7 bounded registry workload accepted; broader cases pending |
 | Large module configuration | [Capacity candidate](LARGE-MODULES1.md) | Explicit large image/BSS accepted; broader configurations pending |
 | Growing heap records, arenas and pointer index | [Heap-capacity candidate](HEAP-CAPACITY1.md) | Batch 7 record/index probe accepted under explicit 16 MiB; broader arena/performance work pending |
+| Mutable INI documents and editable presets | [INI workflow](INI-DOCUMENTS1.md) | SDK-only candidate; consolidated with writable streams in Batch 9 |
 | Writable/update/append C streams and direct XML saving | [Output profile](WRITE-STREAMS1.md) | Local byte/failure/legacy-runtime checks; deferred Batch 9 |
 | JSON documents and verified presets | [JSON profile](JSON-SERVICES1.md) | Batch 8 normal completion and exact restored JSON accepted; interruption/media gates pending |
 | Ring queues and move-only captured actions | [Queue/callable batch](TASK-QUEUES1.md) | Batch 8 768-action normal workload and owner cleanup accepted; broader cases pending |

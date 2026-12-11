@@ -102,7 +102,7 @@ size_t scriptAllocationSize(const void* p){return api&&memory?memory->allocation
 bool scriptGetMemoryStats(ShvNxMemoryStats* s){return api&&memory&&memory->stats(api->plugin,s);}
 bool scriptTrimMemory(){return api&&memory&&memory->trim(api->plugin);}
 SHV_NX_API bool shvPluginBindExtensions(const ShvNxExtensions* value) {
-    if(!value||value->abi!=SHV_NX_EXTENSIONS_ABI_VERSION||value->size<sizeof(ShvNxExtensions)||
+    if(!value||value->abi!=SHV_NX_EXTENSIONS_ABI_VERSION||value->size<offsetof(ShvNxExtensions,target_info)||
        !value->register_script||!value->unregister_script||!value->enumerate||!value->global||!value->entity||
        !value->callback||!value->create_texture||!value->draw_texture)return false;
     extensions=value;return true;
@@ -125,7 +125,37 @@ void scriptRegister(ScriptFunction fn){(void)scriptRegisterAdditionalThread(fn);
 bool scriptRegisterChecked(ScriptFunction fn){return scriptRegisterAdditionalThread(fn);}
 void scriptUnregister(ScriptFunction fn){(void)scriptUnregisterChecked(fn);}
 void scriptUnregisterAll(){if(api&&extensions)(void)extensions->unregister_script(api->plugin,nullptr);}
-uint64_t getScriptHookCapabilities(){return extensions?extensions->capabilities:0;}
+namespace {
+bool HasTargetIdentity() {
+    return extensions &&
+        extensions->size >= offsetof(ShvNxExtensions, hook_version) &&
+        (extensions->capabilities & SHV_NX_CAP_TARGET_IDENTITY) && extensions->target_info;
+}
+bool HasRuntimeDiagnostics() {
+    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+        (extensions->capabilities & SHV_NX_CAP_RUNTIME_DIAGNOSTICS) &&
+        extensions->hook_version && extensions->runtime_status && extensions->runtime_info;
+}
+}
+uint64_t getScriptHookCapabilities(){
+    if (!extensions) return 0;
+    auto capabilities = extensions->capabilities;
+    if (!HasTargetIdentity()) capabilities &= ~SHV_NX_CAP_TARGET_IDENTITY;
+    if (!HasRuntimeDiagnostics()) capabilities &= ~SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
+    return capabilities;
+}
+bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes) {
+    return api && HasTargetIdentity() && extensions->target_info(api->plugin, out, bytes);
+}
+uint32_t getScriptHookVersion() {
+    return api && HasRuntimeDiagnostics() ? extensions->hook_version() : 0;
+}
+ScriptRuntimeStatus getScriptRuntimeStatus() {
+    return api && HasRuntimeDiagnostics() ? extensions->runtime_status() : ScriptRuntime_NoContext;
+}
+bool getScriptRuntimeInfo(ScriptRuntimeInfo* out, uint32_t bytes) {
+    return api && HasRuntimeDiagnostics() && extensions->runtime_info(api->plugin, out, bytes);
+}
 int worldGetAllPeds(int* out,int n){return api&&extensions&&n>0?extensions->enumerate(api->plugin,0,out,uint32_t(n)):0;}
 int worldGetAllVehicles(int* out,int n){return api&&extensions&&n>0?extensions->enumerate(api->plugin,1,out,uint32_t(n)):0;}
 int worldGetAllObjects(int* out,int n){return api&&extensions&&n>0?extensions->enumerate(api->plugin,2,out,uint32_t(n)):0;}

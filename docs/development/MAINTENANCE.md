@@ -33,21 +33,19 @@ Compiler-dependent cases require the selected toolchain; CI does not bundle it.
 Without --devkitpro, desktop checks use --no-toolchain and explicitly report the
 four skipped compiler groups. Supply a toolchain for the full compiler suite.
 
-## Milestone review and synchronization
+## Source changes
 
 After each completed milestone:
 
 1. Update implementation contracts, roadmap checklists and exact verification scope.
-2. Run the relevant checks and verify a fresh curated source export.
-3. Synchronize that export to the designated GitHub working copy, checking for
-   intervening edits and preserving unrelated files and existing work.
-4. Verify synchronized file hashes and repository checks. Preserve Git HEAD and
-   the index; leave changes unstaged and uncommitted for inspection.
-5. Provide a short, descriptive commit title with the milestone report.
+2. Run the relevant repository checks. Verify a runtime build and the affected
+   plugins in Eden on the supported game executable.
+3. Review the staged source diff and keep unrelated edits outside it. Commit
+   with a short description of the change and push to the project repository.
 
-Build trees, private research inputs and historical workspace archives are not
-source-sync payloads. Synchronization does not publish a release or establish
-physical acceptance for a modified runtime.
+Keep generated build trees and private research inputs outside version control.
+Retain one verified artifact set for the current work and keep exact hashes in
+the verification record. See [Eden validation](../verification/EDEN-VALIDATION.md).
 
 ## Game updates
 

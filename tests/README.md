@@ -168,3 +168,11 @@ requires C, C++ and stdio profiles. `test_service_batch9.py` executes the exact
 output kit plus four unchanged Batch 8 NROs on its new kernel; use `--core`,
 `--artifact`, `--previous` and `--output`. Private adapters remain maintainer-only.
 See [writable-stream verification](../docs/verification/WRITE-STREAMS1.md).
+
+`test_ini_documents.py` executes authored INI code against independent dictionary/
+repeated-value and standard-parser models, caller limits, allocation faults,
+chunked loading and owner lifetimes. Use `--core`, `--plugin`, `--output`; the
+fixture enables C/C++/numeric profiles. `test_service_batch9_ini.py` executes the
+expanded two-probe kit with `--core`, `--kit`, `--previous` (the one-probe Batch 9)
+and `--output`. Private bulk instruction allowances establish no hardware timing.
+See [INI verification](../docs/verification/INI-DOCUMENTS1.md).

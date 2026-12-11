@@ -1,0 +1,65 @@
+{
+  "date": "2026-12-10",
+  "environment": "Eden development build 5b35610e70-split-xc-dump-support",
+  "title_id": "0100b00b51230000",
+  "main_build_id": "6e3e9b3af5746e74b615bd981080c9271bc22662000000000000000000000000",
+  "layered_exefs": true,
+  "story_mode_observed": true,
+  "runtime_sha256": "bab8bb0acaca0345f285027fe88043c643cfa22fa6383ebb4e01fc939961c7f0",
+  "runtime_nso_build_id": "982c45d96f0c2cd570fd14f797fee0188787a3ee",
+  "npdm_sha256": "db97307619f2dd536f06c38703721e6164470742a81522edfb273778937e650f",
+  "runtime_ini_sha256": "a2f9c211bb7dbd88ffa866b98f47c6b1b6542ac7a9941fb3456da3cfb73463b3",
+  "limits": {
+    "resident_limit": 16,
+    "script_slots": 32,
+    "plugin_memory_mib": 10,
+    "module_image_mib": 2,
+    "module_bss_mib": 2
+  },
+  "loaded_alongside": [
+    "disarm-nx",
+    "footprints-nx"
+  ],
+  "probes": {
+    "write-streams": "83d8db923498574fb27f8be4aae699f4061180514e20bb8996af80e17a62c626",
+    "ini-presets": "cf726d490c243433b5a2bac6805473d56e667bae528aee9e0a5d30082087372c",
+    "target-identity": "39dfa298377ace80ea6a81b928c42bef26e799f85b9c1cc105d90ab2d6022199"
+  },
+  "output_sha256": {
+    "loader-report.txt": "6cdc8e33930db6c2ccb676eb3a9d674c18d8c274bd7fe12ee397f94c8f172674",
+    "ini-presets-example/edited.ini": "e3c80a1cbf494e493f855aaa83d417e18367a568365778191a046dc8cde9326e",
+    "ini-presets-example/input.ini": "ac234bc25752650488dbd1dc0cf49d3933611165379b549c95fa0bbff9760114",
+    "ini-presets-example/result.txt": "0bebc8ecf43f1d716ff4637950ce3a062c281f5b803ef629e6dc3bd27bcb7aa6",
+    "target-identity/result.txt": "7b06ced9db41c8b634984eaad9680505c543dbec9a02bce43609359cc83d4593",
+    "write-streams-example/direct.xml": "f018f38c8d8ff47318f2353e92147b1c805c08f0cdf08b953259bb130d761c61",
+    "write-streams-example/formatted.txt": "cbca6e27df942fd08d9999bae14b5acdfad09b862068599c6f13cd3824589fe3",
+    "write-streams-example/output.bin": "681151e7cb98c0939ba81deb40bb9b1536e82ff74bc888107f5cb2e7e059ab70",
+    "write-streams-example/result.txt": "c38e06b9e966b832b677d003b1250efb5277b7d6071604665b3fd2a8af01a6d5",
+    "write-streams-example/retained.txt": "cc2e4bb51f522b77c0c3ad04f7a87386a7e06d4fa287c004b6c066410c5c24dc"
+  },
+  "target_report": {
+    "target_available": "1",
+    "verified_at_initialize": "1",
+    "main_build_id": "6e3e9b3af5746e74b615bd981080c9271bc22662000000000000000000000000",
+    "hook_version": "65792",
+    "diagnostics_available": "1",
+    "wrong_size_rejected": "1",
+    "scheduler_resumed": "1"
+  },
+  "older_runtime": {
+    "sha256": "fdbbeba40b2f04e123e8a2c5f3cd5ae4bdef1ade765ba803ba5b6955fc4e19fa",
+    "target_report": {
+      "target_available": "0",
+      "verified_at_initialize": "0",
+      "main_build_id": "",
+      "hook_version": "0",
+      "diagnostics_available": "0",
+      "wrong_size_rejected": "1",
+      "scheduler_resumed": "0"
+    }
+  },
+  "prior_streams_ini_runtime_sha256": "174ad27581792b81a496f9dd4ca1cd0181841c6a2a3aff670db5178539307ddc",
+  "independent_file_validation": true,
+  "scope": "Direct story-mode launch and natural completion under Eden. Manual cancellation, MG Menu UI, performance limits and physical hardware pending.",
+  "kit_sha256": "e9d53fc7a126ee37b39409f3972758a1001c2528bd1e14b90f26b17c7d3cc521"
+}

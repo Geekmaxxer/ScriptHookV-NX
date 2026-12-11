@@ -74,8 +74,8 @@ across waits without relying on destruction of the suspended stack wrapper.
 
 In-core `scriptRegisterChecked`, `getScriptRuntimeStatus`, `getScriptRuntimeInfo`
 and `getScriptRuntimeAbiVersion` expose registration results and diagnostics.
-The external shim supplies owned `scriptRegisterChecked` through the optional
-extension table; it does not export scheduler-wide diagnostics.
+The external shim supplies owned `scriptRegisterChecked` and optional
+scheduler diagnostics through the [extension table](EXTENSIONS.md).
 `scriptRegister`, `scriptUnregister` and `scriptWait` retain their existing C
 signatures. This is a source-port API, not PC ASI/DLL binary compatibility.
 

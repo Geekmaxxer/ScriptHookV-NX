@@ -8,7 +8,7 @@ import subprocess
 import json
 import hashlib
 from pathlib import Path
-from generate_bindings import generate, Image, DEFAULT_PROFILE
+from generate_bindings import generate, write_target_identity, Image, DEFAULT_PROFILE
 from build_plugin import toolchain, tool
 from nso import decode_nso, segments
 from runtime_limits import build_defaults, definitions, validate
@@ -60,8 +60,9 @@ def main():
     import tempfile
     with tempfile.TemporaryDirectory(prefix='shvnx-profile-') as temporary:
         generated = Path(temporary)/'generated'
-        generate(generated, args.menu.resolve() if args.menu else None,
-                 args.target_main, args.target_sdk, args.target_profile)
+        target = generate(generated, args.menu.resolve() if args.menu else None,
+                          args.target_main, args.target_sdk, args.target_profile)
+        write_target_identity(generated, args.target_profile, target)
         generate_engine(generated,args.target_profile.resolve())
         generate_profile(generated,args.target_profile.resolve())
         build_dir.mkdir(parents=True)

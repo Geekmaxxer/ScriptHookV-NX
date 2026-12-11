@@ -26,6 +26,7 @@ Current local revision evidence: [plugin catalogue and menu integration](verific
 - [Plugin catalogue and rescan status](reference/PLUGIN-CATALOGUE.md)
 - [Recoverable binary/XML records](reference/RECOVERABLE-DATA.md)
 - [JSON documents and presets](reference/JSON-SERVICES.md)
+- [Mutable INI documents](reference/INI-DOCUMENTS.md)
 - [C file streams](reference/READ-STREAMS.md)
 - [Bounded file streaming and directories](reference/FILE-SERVICES.md)
 - [Cooperative buffered file transfers](reference/FILE-TRANSFERS.md)

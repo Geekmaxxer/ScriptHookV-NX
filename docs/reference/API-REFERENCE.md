@@ -68,11 +68,12 @@ are distinct. The runtime does not select an account for the caller.
 `main.h` also declares core-only APIs for in-core registration, scheduler control,
 self-tests and diagnostics. The optional [extensions table](EXTENSIONS.md) now
 supplies owned script registration, enumeration, pointers, textures and callbacks.
-External ABI 1 still does **not** supply `scriptStopAll`,
-`getScriptRuntimeInfo`, `getScriptRuntimeStatus`, `scriptRuntimeSelfTest`,
-`nativeCallerSelfTest`, `invalidateNativeLookupCache` or `getScriptHookVersion`.
-Use owned extension registration and optional manager native helpers externally.
-Undefined imports fail at link time instead of becoming a promised API.
+The optional diagnostics suffix exposes `getScriptRuntimeInfo`,
+`getScriptRuntimeStatus` and `getScriptHookVersion` to NROs. The same extension
+table exposes the executable identity through `scriptGetTargetInfo`.
+The global stop command, internal self-tests and native-cache invalidation
+remain core-only operations. External plugins use owned registration and
+manager controls.
 
 ## Bounded nearby-ped queries
 

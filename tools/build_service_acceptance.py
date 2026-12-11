@@ -1,4 +1,4 @@
-"""Build deferred batch 9: writable C streams and direct XML output."""
+"""Package the runtime and the SDK service probes for gameplay verification."""
 import argparse
 import contextlib
 import hashlib
@@ -7,12 +7,12 @@ from pathlib import Path
 import shutil
 import zipfile
 from build_mod import build_project
+from build_plugin import build as build_plugin
 from inspect_mod import inspect
 from sd_permissions import stage as stage_sd_access
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_RUNTIME = '174ad27581792b81a496f9dd4ca1cd0181841c6a2a3aff670db5178539307ddc'
-PROJECTS = ('write-streams',)
+PROJECTS = ('write-streams', 'ini-presets')
 
 
 def sha(path):
@@ -22,17 +22,27 @@ def sha(path):
 def build(output, devkit=None, runtime=None):
     if output.exists():
         raise FileExistsError('Choose a fresh output directory')
-    if runtime is None or sha(runtime) != EXPECTED_RUNTIME:
-        raise ValueError('Provide the exact writable-stream candidate with --runtime')
+    if runtime is None or runtime.name != 'subsdk5':
+        raise ValueError('--runtime must point to the subsdk5 produced by tools/build.py')
+    runtime_hash = sha(runtime)
+    manifest_path = runtime.with_name('build-manifest.json')
+    core = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if not (core.get('compiled') and core.get('segment_hashes_verified') and
+            core.get('module_sha256') == runtime_hash and
+            core.get('source_sha256', {}).get('generated/target_identity.hpp')):
+        raise ValueError('The runtime must match a verified build with target identity support')
     output.mkdir(parents=True)
     stage = output/'KIT'
     plugins = stage/'INSTALL/switch/gtav-scripthook/plugins'
     plugins.mkdir(parents=True)
     artifacts = {}
-    for name in PROJECTS:
+    for name in (*PROJECTS, 'target-identity'):
         artifact = output/name
         with (output/(name+'.log')).open('w',encoding='utf-8') as log, contextlib.redirect_stdout(log):
-            build_project(ROOT/'examples'/name/'project.json',artifact,devkit)
+            if name == 'target-identity':
+                build_plugin([ROOT/'examples/tutorials/target-identity/main.cpp'], artifact, devkit)
+            else:
+                build_project(ROOT/'examples'/name/'project.json', artifact, devkit)
         result = inspect(artifact/'plugin.nro')
         if not result['structural_checks_passed']:
             raise ValueError('Structural preflight failed: '+name)
@@ -45,14 +55,13 @@ def build(output, devkit=None, runtime=None):
         if metadata.get('json_runtime_enabled'):
             artifacts[name]['json_library'] = metadata['json_library']
     guide = (ROOT/'examples/service-acceptance/README.md').read_text(encoding='utf-8')
-    for name in ('WRITE-STREAMS1.md', 'SERVICE-BATCH8.md'):
-        guide = guide.replace('../../docs/verification/'+name,
-            'https://github.com/Geekmaxxer/ScriptHookV-NX/blob/main/docs/verification/'+name)
+    guide = guide.replace('../../docs/verification/EDEN-VALIDATION.md',
+        'https://github.com/Geekmaxxer/ScriptHookV-NX/blob/main/docs/verification/EDEN-VALIDATION.md')
     (stage/'READ-ME-FIRST.md').write_text(guide,encoding='utf-8')
     sd_access = stage_sd_access(stage/'RUNTIME-CANDIDATE', ROOT)
     runtime_destination = stage/'RUNTIME-CANDIDATE/atmosphere/contents/0100b00b51230000/exefs/subsdk5'
     shutil.copy2(runtime, runtime_destination)
-    manifest = dict(format=1,kit='Service acceptance batch 9',runtime_sha256=EXPECTED_RUNTIME,
+    manifest = dict(format=1,kit='Runtime and SDK verification',runtime_sha256=runtime_hash,
                     artifacts=artifacts,runtime_module_included=True,shared_configuration_included=False,
                     asset_files=0,sd_access=sd_access)
     (stage/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
@@ -72,7 +81,7 @@ def build(output, devkit=None, runtime=None):
     for name in ('LICENSE.txt', 'provenance.json'):
         shutil.copy2(ROOT/'sdk/third_party/yyjson'/name, json_notices/name)
     files = {p.relative_to(stage).as_posix():sha(p) for p in stage.rglob('*') if p.is_file()}
-    archive = output/'ScriptHookV-NX-Service-Acceptance-Batch9.zip'
+    archive = output/'ScriptHookV-NX-Verification.zip'
     with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED) as package:
         for name in sorted(files):package.write(stage/name,name)
     with zipfile.ZipFile(archive) as package:
@@ -89,7 +98,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',required=True,type=Path)
     parser.add_argument('--devkitpro',type=Path)
-    parser.add_argument('--runtime',required=True,type=Path,help='Exact writable-stream candidate module to verify and include')
+    parser.add_argument('--runtime',required=True,type=Path,help='subsdk5 with its matching tools/build.py manifest')
     args=parser.parse_args()
     try:
         result=build(args.output.resolve(),args.devkitpro,args.runtime)

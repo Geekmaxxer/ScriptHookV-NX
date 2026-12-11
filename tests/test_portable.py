@@ -11,7 +11,7 @@ import unittest
 from build_plugin import tool, toolchain
 from build_mod import inputs
 from create_mod import create
-from generate_bindings import DEFAULT_PROFILE, profile_bindings
+from generate_bindings import DEFAULT_PROFILE, profile_bindings, write_target_identity
 from inspect_mod import inspect_bindings
 from native_query import search
 from nso import decode_nso, lz4_block, segments
@@ -19,6 +19,20 @@ from report_summary import summarize
 from runtime_limits import definitions, build_defaults, render, validate, module_requirements, HEADER
 
 class PortableTests(unittest.TestCase):
+    def test_target_identity_uses_validated_profile(self):
+        with tempfile.TemporaryDirectory() as name:
+            output = Path(name)
+            metadata = profile_bindings(output, DEFAULT_PROFILE)
+            write_target_identity(output, DEFAULT_PROFILE, metadata)
+            header = (output / 'target_identity.hpp').read_text(encoding='utf-8')
+            profile = json.loads((DEFAULT_PROFILE / 'profile.json').read_text())
+            self.assertIn(f'UINT64_C(0x{profile["title_id"]})', header)
+            self.assertIn(f'"{metadata["main_build_id"]}"', header)
+            for bad in ('1' * 64, metadata['main_build_id'][:40] + 'z' * 24):
+                with self.subTest(build=bad), self.assertRaises(ValueError):
+                    write_target_identity(output, DEFAULT_PROFILE, {**metadata, 'main_build_id': bad})
+            self.assertEqual((output / 'target_identity.hpp').read_text(encoding='utf-8'), header)
+
     def test_json_runtime_project_option(self):
         with tempfile.TemporaryDirectory() as name:
             folder=Path(name)/'mod';create('hello','json-example',folder);path=folder/'project.json';base=json.loads(path.read_text())

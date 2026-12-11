@@ -47,13 +47,15 @@ plugin that does not yield.
 | C-style numeric parsing | [Integer/decimal/end/error checks verified locally](../verification/NUMERIC-PARSING1.md) | Batch 7 workload accepted; broader cases and measurements |
 | Nothrow C++ and containers | [Managed string/vector workloads accepted](../verification/PLUGIN-CXX1.md) | Broader source-port and ownership cases |
 | Owner-backed hash maps | [Dictionary/collision/failure checks verified locally](../verification/HASH-MAP1.md) | Batch 7 workload accepted; broader source-port cases |
-| Read-only C streams | [Binary/text/XML and cleanup verified locally](../verification/READ-STREAMS1.md) | Combined Batch 8 physical acceptance and storage latency |
-| Fallible queues and captured actions | [Wrapped/cross-source/failure checks verified locally](../verification/TASK-QUEUES1.md) | Three-probe Batch 8 physical acceptance and substantial-workload timing |
-| JSON documents and presets | [Independent data/type/limit and file-workflow checks verified locally](../verification/JSON-SERVICES1.md) | Four-probe Batch 8 physical acceptance, stack/RAM and storage timing |
+| C input streams | [Batch 8 normal read/seek/XML workload accepted](../verification/SERVICE-BATCH8.md) | Media failures, broader transitions and storage latency |
+| Writable C streams | [Output/update/append and direct XML save verified locally](../verification/WRITE-STREAMS1.md) | Expanded Batch 9 physical acceptance and measured cost |
+| Mutable INI documents | [Typed/repeated/multiline configuration and chunked loading](../verification/INI-DOCUMENTS1.md) | Local/physical scope follows its exact candidate record |
+| Fallible queues and captured actions | [Wrapped/cross-source/failure checks verified locally](../verification/TASK-QUEUES1.md) | Batch 8 normal workload accepted; substantial-workload timing and broader failures |
+| JSON documents and presets | [Independent data/type/limit and file-workflow checks verified locally](../verification/JSON-SERVICES1.md) | Batch 8 normal workload accepted; stack/RAM, interruption and storage timing |
 | Recoverable records | [Record/recovery tests](../verification/RECOVERABLE-DATA1.md) | Actual media interruption/durability |
 | Bounded files and preset catalogs | [Large XML and four-page preset selection accepted](../verification/CATALOG-SCAN1.md) | Media errors, concurrent changes, traversal cost and transitions |
 | File mutation/publication | [Normal publication and explicit restoration accepted](../verification/PLUGIN-PUBLICATION1.md) | Interrupted mutations, actual SD failures and durability |
-| Growing cleanup registry | [1,024 contexts and failure recovery verified locally](../verification/RESOURCE-CAPACITY1.md) | Deferred Batch 8 physical acceptance |
+| Growing cleanup registry | [1,024 contexts and failure recovery verified locally](../verification/RESOURCE-CAPACITY1.md) | Batch 8 512-object normal workload accepted; broader failures/transitions |
 | Owned-resource lifecycle | [Managed cancellation and nested cleanup accepted](../verification/PLUGIN-RESOURCES1.md) | Broader failures and transition acceptance |
 | Active profile and growing capacity | [One selected nickname and bounded growth accepted](../verification/PLATFORM-CAPACITY1.md) | Second selected profile, broader capacity and combinations; Eden remains separate |
 

@@ -1,0 +1,34 @@
+# Eden validation
+
+The public runtime supports GTA V title `0100b00b51230000` with the audited
+main executable identified in the [compatibility reference](../reference/COMPATIBILITY.md).
+For an Eden test, record the emulator build, title and executable identity,
+runtime and NRO hashes, and the loader and probe results. The emulator must
+reach story mode and run the NROs in the game process.
+
+## December 10, 2026
+
+Eden development build `5b35610e70-split-xc-dump-support` applied the ExeFS
+overrides and loaded story mode with the existing Disarm and Footprints NROs.
+The verified runtime used 16 resident slots, 32 script slots, a 10 MiB plugin
+budget, and 2 MiB image and BSS limits.
+
+| Check | Result |
+| --- | --- |
+| Writable C streams | Binary update, append and holes passed. Formatted text and XML matched the expected output. No live allocations or registered resources remained. |
+| Editable INI configuration | The 264-entry document saved and reloaded with the expected typed, repeated and multiline values. The source fixture was preserved. No live allocations or registered resources remained. |
+| Target identity and diagnostics | The new NRO read the verified game build during initialization, rejected incorrect output sizes and observed scheduler progress after a wait. The earlier two NROs ran on the same runtime. |
+| Older runtime | The new NRO loaded with the shorter extension table and reported target identity and diagnostics as unavailable. |
+
+Coverage includes one natural run of each probe per launch. Cancellation, the
+MG Menu interface, performance limits and physical Switch execution remain open
+for this runtime. The original runtime was restored in Eden after testing.
+
+[Artifact identities and results](../../evidence/eden-validation-20261210/verification.json)
+
+## Reproducing the check
+
+Build the runtime and package the example NROs with the
+[verification kit instructions](../../examples/service-acceptance/README.md).
+Record outputs from the same launch before replacing the runtime or starting
+the game again. Keep saves and unrelated mods outside the test changes.

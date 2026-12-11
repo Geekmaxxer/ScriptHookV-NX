@@ -11,6 +11,9 @@
 #define SHV_NX_CAP_KEYBOARD_CALLBACKS (UINT64_C(1) << 6)
 #define SHV_NX_CAP_CUSTOM_TEXTURES (UINT64_C(1) << 7)
 #define SHV_NX_CAP_PLUGIN_MEMORY (UINT64_C(1) << 8)
+#define SHV_NX_CAP_TARGET_IDENTITY (UINT64_C(1) << 9)
+#define SHV_NX_CAP_RUNTIME_DIAGNOSTICS (UINT64_C(1) << 10)
+#define SHV_NX_TARGET_INFO_ABI_VERSION 1u
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -27,6 +30,15 @@ typedef struct ShvNxTextureDraw {
     float sizeX,sizeY,centerX,centerY,posX,posY,rotation,heightScale,r,g,b,a;
 } ShvNxTextureDraw;
 
+// Identity of the audited profile selected by the runtime's fingerprint checks.
+// main_build_id is the full lowercase hex encoding of the NSO's 32-byte ID.
+typedef struct ShvNxTargetInfo {
+    uint32_t size, abi;
+    uint64_t title_id;
+    char main_build_id[65];
+    uint8_t reserved[7];
+} ShvNxTargetInfo;
+
 // Optional, independently versioned extension table. The original plugin/API
 // descriptors remain byte-for-byte ABI 1; old NROs do not import this table.
 typedef struct ShvNxExtensions {
@@ -40,6 +52,11 @@ typedef struct ShvNxExtensions {
     bool (*callback)(void*,uint32_t,uintptr_t,uint32_t,uint32_t,bool);
     int (*create_texture)(void*,const char*);
     bool (*draw_texture)(void*,const ShvNxTextureDraw*);
+    // Optional fields. Consumers must check the covered size and feature flag.
+    bool (*target_info)(void*,ShvNxTargetInfo*,uint32_t);
+    uint32_t (*hook_version)(void);
+    ScriptRuntimeStatus (*runtime_status)(void);
+    bool (*runtime_info)(void*,ScriptRuntimeInfo*,uint32_t);
 } ShvNxExtensions;
 
 SHV_NX_API bool shvPluginBindExtensions(const ShvNxExtensions* extensions);
@@ -47,6 +64,8 @@ SHV_NX_API bool scriptRegisterAdditionalThread(ScriptFunction function);
 SHV_NX_API void scriptUnregisterAll(void);
 SHV_NX_API bool scriptUnregisterChecked(ScriptFunction function);
 SHV_NX_API uint64_t getScriptHookCapabilities(void);
+// Returns false without changing out if the service or output is invalid.
+SHV_NX_API bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes);
 SHV_NX_API int worldGetAllPeds(int* array,int capacity);
 SHV_NX_API int worldGetAllVehicles(int* array,int capacity);
 SHV_NX_API int worldGetAllObjects(int* array,int capacity);

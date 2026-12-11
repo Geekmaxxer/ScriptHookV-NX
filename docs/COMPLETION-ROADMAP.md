@@ -2,7 +2,7 @@
 
 This roadmap tracks ScriptHookV-NX, its SDK and delivery tools. The
 [runtime roadmap](PC-RUNTIME-ROADMAP.md) contains the active substantial-plugin
-workstream. Updated 2026-11-02.
+workstream. Updated 2026-12-10.
 
 ## Progress conventions
 
@@ -14,9 +14,8 @@ scope; hardware acceptance belongs to the exact tested artifact and configuratio
 
 - [x] Separate installed-plugin catalogue growth from resident admission and verify 160 entries locally.
 - [x] Expose completed-scan status and preserve catalogue owners on failed rescans.
-- [ ] Accept the revised v1.4.1 catalogue runtime with the matched MEGATARD v1.1 menu on hardware.
-
 - [x] Audit the executable and enforce build fingerprints before hooks.
+- [x] Verify executable identity and scheduler diagnostics from an NRO in Eden.
 - [x] Implement typed/raw invocation, native output layouts and failure reporting.
 - [x] Implement cooperative scripts, multiple entries and bounded stop callbacks.
 - [x] Preserve resident code for cached handlers across Kill/Load.
@@ -69,7 +68,10 @@ scope; hardware acceptance belongs to the exact tested artifact and configuratio
 - [x] Provide optional explicit file resizing and writable/update/append C streams.
 - [x] Provide checked formatted file output and direct XML save_file through the stream adapter.
 - [x] Verify writable-stream failure/legacy compatibility and five-probe coexistence locally.
-- [ ] Accept writable streams and broader pending observations in one consolidated Switch session.
+- [x] Provide mutable INI documents with repeated keys, multiline text, typed edits and explicit data limits.
+- [x] Provide chunked INI loading with retained prior complete results.
+- [x] Verify INI data/failure/lifecycle models and the exact expanded two-probe kit locally.
+- [ ] Accept writable streams and INI presets together with broader pending observations.
 - [ ] Complete Batch 7 cancellation/transition/rollback and measured-performance gates.
 - [ ] Accept larger arena configurations, fragmentation and measured long-session behavior on hardware.
 - [x] Verify recoverable binary/XML storage and modeled recovery failures locally.

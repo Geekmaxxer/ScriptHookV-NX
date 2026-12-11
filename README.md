@@ -41,6 +41,7 @@ Legacy asset preparation. Each resulting port requires its own gameplay testing.
 - Opt-in owner memory, C/XML libraries, checked numeric parsing, buffer formatting,
   toolchain math and fallible C++ containers.
 - JSON configuration/presets with bounded documents, typed edits and verified file workflows.
+- Mutable INI configuration with typed edits, repeated/multiline values and retained-result file loading.
 - Buffered C input, synchronous output/update/append, checked formatted files and registered cleanup.
 - Bounded file transfers, sorted preset catalogs and verified save/publication workflows.
 - Registered cleanup, explicit shared session state and configurable plugin capacity.

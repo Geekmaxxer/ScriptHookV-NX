@@ -2,7 +2,7 @@
 
 The runtime workstream expands support for substantial PC source ports on the
 identified GTA V Switch executable. Full Menyoo porting follows the implementation
-and acceptance gates below. Updated 2026-11-02.
+and acceptance gates below. Updated 2026-12-10.
 
 Checked implementation/local-validation items do not imply hardware acceptance.
 The public baseline remains identified in the [project roadmap](COMPLETION-ROADMAP.md).
@@ -10,9 +10,12 @@ The public baseline remains identified in the [project roadmap](COMPLETION-ROADM
 ## 1. Target and ABI foundation
 
 - [x] Enforce the title/build fingerprint and audited handler declarations.
-- [x] Preserve caller, base plugin and extension ABI 1 layouts.
+- [x] Preserve the caller and base plugin layouts and the extension ABI 1 prefix.
 - [x] Extend optional services through sized, versioned contracts.
 - [x] Verify BOOL outputs, padded NX vectors and per-call failure status.
+- [x] Expose the verified title and executable identity before plugins select build-specific data.
+- [x] Expose runtime version and scheduler diagnostics through the optional extension table.
+- [x] Verify the queries and older-runtime fallback in Eden.
 - [ ] Audit each substantial port's optional natives, indices and memory needs.
 - [ ] Re-audit changed executables before enabling their profiles.
 
@@ -138,7 +141,12 @@ These contracts do not supply a hosted STL, Windows APIs or throwing allocation.
 - [x] Provide C output/update/append streams, explicit hole zeroing and checked formatted file output.
 - [x] Support the pinned XML DOM's direct save_file through stdio and the C++ profile.
 - [x] Verify independent bytes, failures, old-runtime compatibility and five-probe coexistence locally.
-- [ ] Accept writable streams and remaining broader observations in one consolidated Switch session.
+- [x] Provide editable INI sections, repeated values, multiline UTF-8 and typed configuration.
+- [x] Provide failure-preserving parse/copy/serialization and chunked INI loading.
+- [x] Verify independent INI byte/value/failure/lifecycle models and the expanded kit locally.
+- [x] Reproduce the expanded INI/stream kit from isolated source outside the workspace.
+- [ ] Accept writable streams and INI presets in the same consolidated Switch session.
+- [x] Verify stream and INI completion, retained file contents and final ownership in Eden.
 - [ ] Verify media errors and recovery on Switch storage.
 
 Evidence: [recoverable data](verification/RECOVERABLE-DATA1.md) and
@@ -240,7 +248,24 @@ normal-completion workloads and byte-verified restoration. Broader observations
 remain open and join the next [consolidated checklist](../examples/service-acceptance/README.md).
 Accepted Batch 4, 7 and 8 normal workloads need no separate repeat installations.
 
-## 8. Menyoo source-port gate
+## 8. PC framework parity
+
+Use the [original SDK](https://www.dev-c.com/gtav/scripthookv/) as the reference.
+The [Give-Two implementation](https://github.com/Give-Two/ScriptHookV) includes
+its own APIs, such as raw streaming file registration and script-context
+selection. Track those separately from original SDK parity.
+
+- [x] Provide native invocation, cooperative waits, and owner-bound script registration.
+- [x] Provide all four world-pool queries, script globals and entity address lookups.
+- [x] Provide a verified executable identity for build-dependent plugin code.
+- [x] Provide texture creation/drawing and input and presentation callbacks.
+- [ ] Verify the PC SDK's observable registration, cancellation, texture ordering and callback timing against representative source ports in Eden.
+- [ ] Verify keyboard modifiers, repeat, release and focus behavior on Eden with a supported input route.
+- [ ] Determine the platform adaptation needed by plugins that depend on Windows input or Direct3D presentation objects.
+- [ ] Run the NG native coverage audit for the selected substantial ports and verify required behaviors in Eden.
+- [ ] Record feature and behavior parity for the supported title and build.
+
+## 9. Menyoo source-port gate
 
 - [ ] Complete required runtime contracts and combined hardware acceptance.
 - [ ] Pin a compatible 2699/1.61 revision and dependencies/licenses.

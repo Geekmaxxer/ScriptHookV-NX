@@ -3,6 +3,7 @@
 #include "../core/slot_store.hpp"
 #include "../core/user_profile.hpp"
 #include "../core/engine_api.hpp"
+#include "target_identity.hpp"
 #include "plugin.h"
 #include "extensions.h"
 #include "plugin_file_mutations.h"
@@ -176,6 +177,21 @@ bool heap_stats(void* p,ShvNxMemoryStats* out){
     ShvNxMemoryStats info{};if(!PluginHeap::Stats(p,info))return false;*out=info;return true;
 }
 bool heap_trim(void* p){return own(static_cast<Plugin*>(p))&&PluginHeap::Trim(p);}
+bool target_info(void* token, ShvNxTargetInfo* out, uint32_t bytes) {
+    if (!own(static_cast<Plugin*>(token)) || !Memory::s_mainBase ||
+        bytes != sizeof(*out) || !Memory::IsWritable(reinterpret_cast<uintptr_t>(out), bytes)) return false;
+    ShvNxTargetInfo result{};
+    result.size = sizeof(result);
+    result.abi = SHV_NX_TARGET_INFO_ABI_VERSION;
+    result.title_id = binding::title_id;
+    static_assert(sizeof(result.main_build_id) == sizeof(binding::main_build_id));
+    for (size_t i = 0; i < sizeof(result.main_build_id); ++i) result.main_build_id[i] = binding::main_build_id[i];
+    *out = result;
+    return true;
+}
+bool runtime_info(void* token, ScriptRuntimeInfo* out, uint32_t bytes) {
+    return own(static_cast<Plugin*>(token)) && ScriptManager::Info(out, bytes);
+}
 bool code(Plugin& p,uintptr_t address){return address>=p.base+0x80&&address-p.base<p.text_bytes&&Memory::IsExecutable(address);}
 ShvNxResourceHandle resource_register(void* token, ShvNxResourceCleanup cleanup, void* context) {
     auto* p = static_cast<Plugin*>(token);
@@ -536,10 +552,12 @@ void load(Plugin& p){
         }
         if(!NativeInvoker::CanYield()){NativeInvoker::AbandonCalls();fail(p,0x1001b);return;}
     }
-    uint64_t capabilities=SHV_NX_CAP_MULTIPLE_SCRIPTS|SHV_NX_CAP_CONTROL_CALLBACKS|SHV_NX_CAP_RENDER_CALLBACKS|SHV_NX_CAP_PLUGIN_MEMORY;
+    uint64_t capabilities=SHV_NX_CAP_MULTIPLE_SCRIPTS|SHV_NX_CAP_CONTROL_CALLBACKS|SHV_NX_CAP_RENDER_CALLBACKS|SHV_NX_CAP_PLUGIN_MEMORY|
+        SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
     if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
     if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS;
-    p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture};
+    p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
+        target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info};
     uintptr_t bind_extensions=0;
     const auto extensions_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&bind_extensions,p.module,"shvPluginBindExtensions");
     if(!extensions_result&&bind_extensions){

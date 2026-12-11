@@ -27,6 +27,21 @@ SDK = {'mount_sd_debug': '_ZN2nn2fs19MountSdCardForDebugEPKc', 'unmount': '_ZN2n
        'disable_thread_abort': '_ZN2nn2fs23ScopedAutoAbortDisablerC1Ev',
        'restore_thread_context': '_ZN2nn2fs25SetCurrentThreadFsContextEPKNS0_9FsContextE'}
 
+def write_target_identity(output, profile, metadata):
+    descriptor = json.loads((Path(profile) / 'profile.json').read_text())
+    title = descriptor.get('title_id', '')
+    build = metadata.get('main_build_id', '')
+    digits = '0123456789abcdef'
+    if (len(title) != 16 or len(build) != 64 or
+            any(char not in digits for char in title + build) or
+            build[:40] != descriptor.get('build_id')):
+        raise ValueError('Invalid title or executable identity in target profile')
+    (output / 'target_identity.hpp').write_text(
+        '#pragma once\n#include <stdint.h>\nnamespace binding {\n'
+        f'inline constexpr uint64_t title_id = UINT64_C(0x{title});\n'
+        f'inline constexpr char main_build_id[] = "{build}";\n'
+        '}\n', encoding='utf-8')
+
 
 def profile_bindings(output, profile=DEFAULT_PROFILE):
     profile = Path(profile).resolve()

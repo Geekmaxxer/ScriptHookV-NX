@@ -33,6 +33,9 @@ Load during initialization. The filename is namespaced by plugin ID, and missing
 or invalid files leave the supplied defaults in effect. UTF-8, sections, whole-line
 comments and duplicate keys are supported. Quoting and automatic saves are not.
 See [API contracts](API-REFERENCE.md) for capacities and optional stop cleanup.
+For editable sections, repeated keys, multiline text, typed writes and larger
+configurations, use [mutable INI documents](INI-DOCUMENTS.md). The fixed reader
+retains its original no-allocation/no-save contract.
 
 ## Settings: `shv/settings.h`
 

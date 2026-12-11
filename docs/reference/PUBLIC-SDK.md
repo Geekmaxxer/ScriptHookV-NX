@@ -18,10 +18,11 @@ workflow. This page describes interfaces and requirements.
 | JSON | C profile plus JSON option: bounded documents, mutable copies, writer buffers and cooperative loads |
 | Math | C profile plus math option: selected toolchain libm and per-NRO errno |
 | C++ | C profile plus C++ option: nothrow objects, fallible containers, ring queues and captured actions |
-| Read-only C streams | C/stdio option plus memory/file/resource services: buffered reads, seeking and automatic close |
+| C file streams | C/stdio plus memory/file/resources: buffered input; output/update/append additionally require optional resize |
+| Mutable INI | C/C++: editable sections/repeated/multiline values and chunked loads; numeric option for real values |
 | Files | Optional file table: bounded offset I/O and isolated nested directories |
 | Catalogs | Independent optional catalog table: paged directory metadata |
-| File mutations | Independent optional table: isolated rename/delete and explicit publication recovery |
+| File mutations | Independent optional table: isolated rename/delete, optional resize and explicit publication recovery |
 | Owned resources | Independent optional table: registered cleanup and cancellation-safe managed heap ownership |
 | User profile | Independent optional table: current single-open-user nickname and explicit availability/error states |
 
@@ -54,6 +55,9 @@ creation, checked directories and chunked access to files up to 64 MiB. Check
 No file handle survives a call, and raw settings limits remain unchanged.
 The opt-in [C stream adapter](READ-STREAMS.md) retains only a namespaced logical
 position, read buffer and registered heap object across calls.
+The [mutable INI adapter](INI-DOCUMENTS.md) provides editable configuration with
+explicit data limits and prior-result preservation. It is separate from the small
+fixed startup reader and from general hosted library ABIs.
 The [catalog service](DIRECTORY-CATALOG.md) lists files and directories in bounded
 pages without retaining cursors; check `scriptCatalogAvailable()` independently.
 [Preset catalog tasks](PRESET-CATALOGS.md) provide owner-backed collection, suffix
@@ -62,7 +66,7 @@ The [mutation and publication service](FILE-PUBLICATION.md) adds rename without
 replacement, checked deletion and backup-preserving publication helpers. Check
 `scriptFileMutationsAvailable()` and validate application content explicitly.
 
-The [resource service](OWNED-RESOURCES.md) supplies 64 explicit cleanup
+The [resource service](OWNED-RESOURCES.md) supplies growing, budget-accounted cleanup
 registrations per owner and the `shv/managed.h` object helper. Check
 `scriptResourcesAvailable()` independently. Registered heap contexts are pinned
 until release/forget; cancellation drains registrations after explicit stop.

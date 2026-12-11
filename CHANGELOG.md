@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Expose the verified game title and executable build ID to plugins.
+- Expose runtime version and scheduler diagnostics through the optional extension table, with fallback on earlier runtimes.
+- Package the stream, INI and target identity examples with a matching runtime build.
+- Verify the examples and earlier runtime compatibility in Eden.
+
+## Unreleased mutable INI configuration - 2026-11-02
+
+- Add owner-backed sections, repeated values, multiline UTF-8 text, typed edits and explicit data limits alongside the fixed startup reader.
+- Preserve prior complete documents/output after rejected parsing, copying, editing and serialization.
+- Add chunked file loading with retained prior results after transfer, parse or cancellation failure.
+- Store key/value pairs in one owned block, reuse erased records and grow metadata geometrically.
+- Verify 305 ARM64 checks, 44 portable tests, 1,024-record independent parsing, failure retention and exact two-probe coexistence locally.
+- Combine a complete 264-entry preset workflow with writable-stream testing in the existing Batch 9, retaining the exact pending runtime and earlier probe.
+
 ## Unreleased writable C streams - 2026-11-02
 
 - Add optional checked resizing through a backward-compatible sized mutation-table tail using existing audited filesystem bindings.
