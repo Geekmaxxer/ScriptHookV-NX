@@ -145,8 +145,13 @@ bool HasRuntimeDiagnostics() {
         extensions->hook_version && extensions->runtime_status && extensions->runtime_info;
 }
 bool HasKeyboardPolling() {
-    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+    return extensions && extensions->size >= offsetof(ShvNxExtensions,request_model) &&
         (extensions->capabilities & SHV_NX_CAP_KEYBOARD_POLLING) && extensions->key_state;
+}
+bool HasModelLeases() {
+    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+        (extensions->capabilities & SHV_NX_CAP_MODEL_LEASES) &&
+        extensions->request_model && extensions->model_status && extensions->release_model;
 }
 }
 uint64_t getScriptHookCapabilities(){
@@ -155,6 +160,7 @@ uint64_t getScriptHookCapabilities(){
     if (!HasTargetIdentity()) capabilities &= ~SHV_NX_CAP_TARGET_IDENTITY;
     if (!HasRuntimeDiagnostics()) capabilities &= ~SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
     if (!HasKeyboardPolling()) capabilities &= ~SHV_NX_CAP_KEYBOARD_POLLING;
+    if (!HasModelLeases()) capabilities &= ~SHV_NX_CAP_MODEL_LEASES;
     return capabilities;
 }
 bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes) {
@@ -187,6 +193,15 @@ void keyboardHandlerRegister(KeyboardHandler f){(void)keyboardHandlerRegisterChe
 void keyboardHandlerUnregister(KeyboardHandler f){if(api&&extensions)(void)extensions->callback(api->plugin,3,reinterpret_cast<uintptr_t>(f),0,0,false);}
 bool scriptGetKeyState(uint32_t key,uint32_t* flags){
     return api&&HasKeyboardPolling()&&extensions->key_state(api->plugin,key,flags);
+}
+bool scriptRequestModel(Hash model,ShvNxModelLease* lease){
+    return api&&HasModelLeases()&&extensions->request_model(api->plugin,model,lease);
+}
+ShvNxModelState scriptModelStatus(ShvNxModelLease lease){
+    return api&&HasModelLeases()?extensions->model_status(api->plugin,lease):ShvNxModel_Unavailable;
+}
+bool scriptReleaseModel(ShvNxModelLease lease){
+    return api&&HasModelLeases()&&extensions->release_model(api->plugin,lease);
 }
 int createTexture(const char* file){return api&&extensions?extensions->create_texture(api->plugin,file):0;}
 bool drawTextureChecked(const ShvNxTextureDraw* d){return api&&extensions&&extensions->draw_texture(api->plugin,d);}

@@ -95,6 +95,20 @@ runtime loaded the same plugin with polling unavailable.
 | Runtime `subsdk5` | `49e3d53ecda96d3d6c494ad40b2b800e20e9a08383aa7f90761eaad49d103c38` |
 | `keyboard-polling.nro` | `450fce10cca120cab0c059d09396b11bf722966b56e6383579c54a915a588da3` |
 
+## Managed model streaming
+
+The model lease example acquired two leases for a stock road cone. After
+releasing the first, it rejected a duplicate release and observed the second
+lease reach the ready state. A loader request restarted the example in the
+same process and confirmed that the previous run's lease had been retired.
+Both runs passed the invalid-hash check, and the loader reported zero cleanup
+failures. The test does not create entities.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Runtime `subsdk5` | `ea6bc07fcfad620c5572d6881b6781d88b24356904d9119be421a3b9a317a630` |
+| `model-leases.nro` | `820ac9abec3a76e3d40b55deaf27dfb6e7731685c0249e6f2685c3a288594761` |
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the

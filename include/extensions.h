@@ -15,6 +15,7 @@
 #define SHV_NX_CAP_RUNTIME_DIAGNOSTICS (UINT64_C(1) << 10)
 #define SHV_NX_CAP_STATIC_INITIALIZATION (UINT64_C(1) << 11)
 #define SHV_NX_CAP_KEYBOARD_POLLING (UINT64_C(1) << 12)
+#define SHV_NX_CAP_MODEL_LEASES (UINT64_C(1) << 13)
 #define SHV_NX_TARGET_INFO_ABI_VERSION 1u
 #ifdef __cplusplus
 extern "C" {
@@ -32,6 +33,12 @@ typedef enum ShvNxKeyFlags {
     ShvNxKey_Pressed = 2u,
     ShvNxKey_Released = 4u
 } ShvNxKeyFlags;
+typedef uint64_t ShvNxModelLease;
+typedef enum ShvNxModelState {
+    ShvNxModel_Unavailable = 0,
+    ShvNxModel_Loading = 1,
+    ShvNxModel_Ready = 2
+} ShvNxModelState;
 typedef struct ShvNxTextureDraw {
     int32_t id,index,level,time;
     float sizeX,sizeY,centerX,centerY,posX,posY,rotation,heightScale,r,g,b,a;
@@ -65,6 +72,9 @@ typedef struct ShvNxExtensions {
     ScriptRuntimeStatus (*runtime_status)(void);
     bool (*runtime_info)(void*,ScriptRuntimeInfo*,uint32_t);
     bool (*key_state)(void*,uint32_t,uint32_t*);
+    bool (*request_model)(void*,Hash,ShvNxModelLease*);
+    ShvNxModelState (*model_status)(void*,ShvNxModelLease);
+    bool (*release_model)(void*,ShvNxModelLease);
 } ShvNxExtensions;
 
 SHV_NX_API bool shvPluginBindExtensions(const ShvNxExtensions* extensions);
@@ -94,6 +104,9 @@ SHV_NX_API bool keyboardHandlerRegisterChecked(KeyboardHandler handler);
 SHV_NX_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // Flags are shared by all queries in a frame. Failure leaves flags untouched.
 SHV_NX_API bool scriptGetKeyState(uint32_t virtual_key,uint32_t* flags);
+SHV_NX_API bool scriptRequestModel(Hash model,ShvNxModelLease* lease);
+SHV_NX_API ShvNxModelState scriptModelStatus(ShvNxModelLease lease);
+SHV_NX_API bool scriptReleaseModel(ShvNxModelLease lease);
 // PNG assets are read from assets/<plugin-id>/<filename>. IDs are per-owner.
 SHV_NX_API int createTexture(const char* filename);
 SHV_NX_API bool drawTextureChecked(const ShvNxTextureDraw* draw);

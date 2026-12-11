@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "kind": "nro",
+  "id": "model-leases",
+  "sources": ["main.cpp"],
+  "includes": []
+}

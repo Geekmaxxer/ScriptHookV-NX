@@ -116,6 +116,7 @@ def main():
         project_root / 'runtime/plugins/plugin_textures.cpp',
         project_root / 'runtime/plugins/plugin_heap.cpp',
         project_root / 'runtime/plugins/plugin_resources.cpp',
+        project_root / 'runtime/plugins/plugin_models.cpp',
     ]
 
     objects = []

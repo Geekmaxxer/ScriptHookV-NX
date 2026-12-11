@@ -11,6 +11,7 @@
 #include "plugin_textures.hpp"
 #include "plugin_heap.hpp"
 #include "plugin_resources.hpp"
+#include "plugin_models.hpp"
 #include "../../include/nativeCaller.h"
 #include "../core/storage.hpp"
 #include "../script/native_table.hpp"
@@ -163,6 +164,7 @@ void discard(Plugin& p){
     const bool stopping=p.stopping;p.stopping=true;
     const bool drained=PluginResources::Drain(&p);p.stopping=stopping;
     if(!drained&&PluginResources::Count(&p))return;
+    if(!PluginModels::Drain(&p)){++p.cleanup_failures;return;}
     if(!PluginTextures::Discard(&p)){++p.cleanup_failures;return;}
     if(!PluginHeap::Discard(&p))return;
     if(p.loaded){
@@ -202,6 +204,17 @@ bool runtime_info(void* token, ScriptRuntimeInfo* out, uint32_t bytes) {
 bool key_state(void* token,uint32_t key,uint32_t* flags){
     if(!own(static_cast<Plugin*>(token))||!Memory::IsWritable(reinterpret_cast<uintptr_t>(flags),sizeof(*flags)))return false;
     return PluginCallbacks::KeyState(key,*flags);
+}
+bool request_model(void* token,Hash model,ShvNxModelLease* lease){
+    auto* p=static_cast<Plugin*>(token);
+    return own(p)&&!p->stopping&&!p->kill_queued&&!(p->active&&p->cleanup_done)&&
+        Memory::IsWritable(reinterpret_cast<uintptr_t>(lease),sizeof(*lease))&&PluginModels::Request(p,model,*lease);
+}
+ShvNxModelState model_status(void* token,ShvNxModelLease lease){
+    return own(static_cast<Plugin*>(token))?PluginModels::Status(token,lease):ShvNxModel_Unavailable;
+}
+bool release_model(void* token,ShvNxModelLease lease){
+    return own(static_cast<Plugin*>(token))&&PluginModels::Release(token,lease);
 }
 bool code(Plugin& p,uintptr_t address){return address>=p.base+0x80&&address-p.base<p.text_bytes&&Memory::IsExecutable(address);}
 ShvNxResourceHandle resource_register(void* token, ShvNxResourceCleanup cleanup, void* context) {
@@ -572,8 +585,10 @@ void load(Plugin& p){
         SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS|SHV_NX_CAP_STATIC_INITIALIZATION;
     if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
     if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS|SHV_NX_CAP_KEYBOARD_POLLING;
+    if(PluginModels::Supported())capabilities|=SHV_NX_CAP_MODEL_LEASES;
     p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
-        target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info,key_state};
+        target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info,key_state,
+        request_model,model_status,release_model};
     uintptr_t bind_extensions=0;
     const auto extensions_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&bind_extensions,p.module,"shvPluginBindExtensions");
     if(!extensions_result&&bind_extensions){
@@ -714,6 +729,7 @@ void PluginLoader::Tick(){
         p.kill_queued=false;p.stopping=true;stop_scripts(p);PluginCallbacks::Enable(&p,false);PluginTextures::Stop(&p);p.stopped=killed;p.cleanup_done=true;
         if(p.cleanup){const auto started=sh_get_tick();++p.cleanup_calls;if(!ScriptManager::RunCleanup(p.cleanup))++p.cleanup_failures;RecordTime(&p,2,sh_get_tick()-started);}
         if(!PluginResources::Drain(&p))++p.cleanup_failures;
+        if(!PluginModels::Drain(&p))++p.cleanup_failures;
         p.stopping=false;reported=false;
     }
     if(!stage||rescan_requested){

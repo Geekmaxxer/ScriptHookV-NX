@@ -125,6 +125,26 @@ earlier runtime. Check `SHV_NX_CAP_KEYBOARD_POLLING` for support and provide
 controller bindings for play without a keyboard. See the
 [keyboard polling example](../../examples/keyboard-polling/README.md).
 
+## Model leases
+
+Use `scriptRequestModel(hash, &lease)` to start a nonblocking model request.
+On success it writes an owner-scoped handle. Failure preserves the output.
+Poll `scriptModelStatus(lease)` from a cooperative script and apply a timeout
+before creating an entity. Call `scriptReleaseModel(lease)` when the request
+is no longer needed. Releasing a model lease does not delete entities made
+from that model.
+
+The runtime combines requests for the same model across participating NROs.
+It releases the engine request when the last lease ends. Failed plugin startup,
+normal script completion, and **Kill Process** release outstanding leases.
+During stop, the plugin's cleanup callbacks can still use their leases before
+the runtime drains them. Keep a single ownership path for each request. Mixing
+the lease API with raw streaming requests or raw releases for the same model
+can interfere with engine request state.
+
+Check `SHV_NX_CAP_MODEL_LEASES` when supporting earlier runtimes.
+See the [model lease example](../../examples/model-leases/README.md).
+
 ## Rendering and PNG textures
 
 `renderCallbackRegister(fn)` registers `void(const ShvNxRenderFrame*)`; the frame
