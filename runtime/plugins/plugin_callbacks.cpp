@@ -42,6 +42,9 @@ uint32_t virtual_key(uint32_t hid){
     return hid>=224&&hid<=231?modifiers[hid-224]:0;
 }
 KeyboardState previous_keyboard{};uint64_t key_repeat[256];
+KeyboardState sample{}, previous_sample{};
+uint32_t input_frame, sampled_frame;
+bool attempted_sample, sample_valid, consecutive;
 
 bool key_down(const KeyboardState& state, uint32_t usage) {
     return (state.keys[usage >> 6] & (UINT64_C(1) << (usage & 63))) != 0;
@@ -63,6 +66,26 @@ void normalize_modifiers(KeyboardState& state) {
     use_left(control, 224);
     use_left(shift, 225);
     use_left(gui, 227);
+}
+
+bool read_keyboard() {
+    if(attempted_sample)return sample_valid;
+    attempted_sample=true;
+    consecutive=sample_valid&&uint32_t(input_frame-sampled_frame)==1;
+    previous_sample=sample;
+    sampled_frame=input_frame;
+    sample_valid=EngineApi::Keyboard(sample);
+    if(sample_valid)normalize_modifiers(sample);
+    return sample_valid;
+}
+
+bool mapped_state(const KeyboardState& state,uint32_t key) {
+    if(key==0x10)return key_down(state,225)||key_down(state,229);
+    if(key==0x11)return key_down(state,224)||key_down(state,228);
+    if(key==0x12)return key_down(state,226)||key_down(state,230);
+    for(uint32_t usage=4;usage<232;++usage)
+        if(key_down(state,usage)&&virtual_key(usage)==key)return true;
+    return false;
 }
 
 bool extended_key(uint32_t usage) {
@@ -95,6 +118,18 @@ void PluginCallbacks::Enable(void* owner,bool enabled){for(auto& e:entries)if(e.
 void PluginCallbacks::Forget(void* owner){for(auto& e:entries)if(e.owner==owner)e={};}
 bool PluginCallbacks::Active(void* owner){for(const auto& e:entries)if(e.enabled&&e.function&&(!owner||owner==e.owner))return true;return false;}
 uint32_t PluginCallbacks::Failures(void* owner){uint32_t n=0;for(const auto& e:entries)if(e.owner==owner)n+=e.failures;return n;}
+void PluginCallbacks::BeginInputFrame(uint32_t frame){
+    input_frame=frame;
+    attempted_sample=false;
+}
+bool PluginCallbacks::KeyState(uint32_t key,uint32_t& flags){
+    if(!key||key>255||!read_keyboard())return false;
+    const bool down=mapped_state(sample,key);
+    flags=down?uint32_t(ShvNxKey_Down):0;
+    if(consecutive&&down!=mapped_state(previous_sample,key))
+        flags|=down?ShvNxKey_Pressed:ShvNxKey_Released;
+    return true;
+}
 void PluginCallbacks::TickInput(uint32_t frame){
     const auto ceiling=next_serial;const auto now=sh_get_tick();bool keyboard=false;
     for(auto& e:entries){
@@ -119,8 +154,8 @@ void PluginCallbacks::TickInput(uint32_t frame){
         previous_keyboard = {};
         return;
     }
-    KeyboardState state{};if(!EngineApi::Keyboard(state))return;
-    normalize_modifiers(state);
+    if(!read_keyboard())return;
+    const auto& state=sample;
     for(uint32_t hid=0;hid<256;++hid){
         const auto key=virtual_key(hid);if(!key)continue;
         const bool down = key_down(state, hid);

@@ -109,6 +109,22 @@ handles. Returned pointers are borrowed: never free them, retain them across
 streaming, deletion, character changes and loading transitions. Neither API
 makes arbitrary pointer dereferences or writes safe.
 
+## Keyboard polling
+
+Use `scriptGetKeyState(virtual_key, &flags)` inside a script or callback to
+read the current USB keyboard sample. `ShvNxKey_Down` indicates a held key.
+`ShvNxKey_Pressed` and `ShvNxKey_Released` describe transitions between
+consecutive sampled game frames. Poll every frame for transitions. The first
+sample and the first sample after a gap report held state without an edge.
+Reads in the same game frame share the same sample and do not consume edges.
+
+Use uppercase ASCII for letters or a supported Windows virtual-key code.
+Generic Shift, Ctrl, and Alt combine both sides. The service returns false
+and preserves the output on invalid arguments, an unavailable sample, or an
+earlier runtime. Check `SHV_NX_CAP_KEYBOARD_POLLING` for support and provide
+controller bindings for play without a keyboard. See the
+[keyboard polling example](../../examples/keyboard-polling/README.md).
+
 ## Rendering and PNG textures
 
 `renderCallbackRegister(fn)` registers `void(const ShvNxRenderFrame*)`; the frame

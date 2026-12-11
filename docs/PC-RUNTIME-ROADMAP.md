@@ -264,6 +264,7 @@ selection. Track those separately from original SDK parity.
 - [x] Grow the texture draw queue within the plugin budget and verify 160 simultaneous submissions in Eden.
 - [x] Release queued sprites, uploaded textures and their budget charges when unpublished plugin startup fails.
 - [x] Verify keyboard press, repeat, release and Alt state through Eden passthrough.
+- [x] Provide frame-based polling for PC ports that query keyboard state without callbacks.
 - [x] Verify that the PC `TERMINATE()` helper parks the calling entry while other work continues.
 - [ ] Verify focus changes and additional sided modifiers through a frontend that forwards those usages.
 - [ ] Determine the platform adaptation needed by plugins that depend on Windows input or Direct3D presentation objects.

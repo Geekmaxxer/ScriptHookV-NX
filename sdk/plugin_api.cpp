@@ -140,9 +140,13 @@ bool HasTargetIdentity() {
         (extensions->capabilities & SHV_NX_CAP_TARGET_IDENTITY) && extensions->target_info;
 }
 bool HasRuntimeDiagnostics() {
-    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+    return extensions && extensions->size >= offsetof(ShvNxExtensions,key_state) &&
         (extensions->capabilities & SHV_NX_CAP_RUNTIME_DIAGNOSTICS) &&
         extensions->hook_version && extensions->runtime_status && extensions->runtime_info;
+}
+bool HasKeyboardPolling() {
+    return extensions && extensions->size >= sizeof(ShvNxExtensions) &&
+        (extensions->capabilities & SHV_NX_CAP_KEYBOARD_POLLING) && extensions->key_state;
 }
 }
 uint64_t getScriptHookCapabilities(){
@@ -150,6 +154,7 @@ uint64_t getScriptHookCapabilities(){
     auto capabilities = extensions->capabilities;
     if (!HasTargetIdentity()) capabilities &= ~SHV_NX_CAP_TARGET_IDENTITY;
     if (!HasRuntimeDiagnostics()) capabilities &= ~SHV_NX_CAP_RUNTIME_DIAGNOSTICS;
+    if (!HasKeyboardPolling()) capabilities &= ~SHV_NX_CAP_KEYBOARD_POLLING;
     return capabilities;
 }
 bool scriptGetTargetInfo(ShvNxTargetInfo* out, uint32_t bytes) {
@@ -180,6 +185,9 @@ void presentCallbackUnregister(PresentCallback f){if(api&&extensions)(void)exten
 bool keyboardHandlerRegisterChecked(KeyboardHandler f){return api&&extensions&&extensions->callback(api->plugin,3,reinterpret_cast<uintptr_t>(f),0,0,true);}
 void keyboardHandlerRegister(KeyboardHandler f){(void)keyboardHandlerRegisterChecked(f);}
 void keyboardHandlerUnregister(KeyboardHandler f){if(api&&extensions)(void)extensions->callback(api->plugin,3,reinterpret_cast<uintptr_t>(f),0,0,false);}
+bool scriptGetKeyState(uint32_t key,uint32_t* flags){
+    return api&&HasKeyboardPolling()&&extensions->key_state(api->plugin,key,flags);
+}
 int createTexture(const char* file){return api&&extensions?extensions->create_texture(api->plugin,file):0;}
 bool drawTextureChecked(const ShvNxTextureDraw* d){return api&&extensions&&extensions->draw_texture(api->plugin,d);}
 void drawTexture(int id,int index,int level,int time,float sx,float sy,float cx,float cy,float x,float y,float rotation,float scale,float r,float g,float b,float a){

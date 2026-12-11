@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add frame-consistent USB keyboard polling with held, pressed, and released flags.
 - Reclaim uploaded textures and their memory budget when an unpublished plugin fails to load.
 - Grow the shared texture draw queue within the plugin memory budget.
 - Add opt-in resident C++ static initialization, including ordered construction and rollback on failed load.

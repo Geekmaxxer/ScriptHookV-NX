@@ -82,6 +82,19 @@ rejection fixture. The retry loaded 80 images, queued 160 instances, completed
 | Runtime `subsdk5` | `8f3ed9b111161295e952267866e511702b8f7ed4f69e54e930e1b4a3340e1ddb` |
 | `texture-catalog.nro` | `e56cc1152e569e4fc683018d6963862305040cbc4327bd4c4f16480fd1af7ee8` |
 
+## Keyboard polling
+
+The polling example ran without an event callback. Eden delivered two A
+presses and two releases, 93 held samples, and 44 Alt samples across 1,800
+game frames. Repeated reads agreed within each frame, generic Alt agreed with
+the sided keys, and the invalid-key query preserved its output. The earlier
+runtime loaded the same plugin with polling unavailable.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Runtime `subsdk5` | `49e3d53ecda96d3d6c494ad40b2b800e20e9a08383aa7f90761eaad49d103c38` |
+| `keyboard-polling.nro` | `450fce10cca120cab0c059d09396b11bf722966b56e6383579c54a915a588da3` |
+
 ## Reproducing the check
 
 Build the runtime and package the example NROs with the

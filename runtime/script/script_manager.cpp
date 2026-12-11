@@ -357,6 +357,7 @@ void ScriptManager::OnTick(void* host) {
     NativeInvoker::RestoreStatus(saved_status, saved_hash);
     if (have_frame && frame_seen == frame) return;
     have_frame = true; frame_seen = frame;
+    PluginCallbacks::BeginInputFrame(frame);
     PluginLoader::Tick();
     PluginCallbacks::TickInput(frame);
     if (test_pending) {

@@ -160,6 +160,7 @@ public static partial class SourceAnalyzer {
                     string action = id switch {
                         "Sleep" => "Enable the cooperative Sleep adapter, then review its call context.",
                         "getGameVersion" or "GetGameVersion" => "Use scriptGetTargetInfo to select layout data audited for the Switch executable. Skip the feature if the query fails or the build is unknown.",
+                        "GetAsyncKeyState" or "GetKeyState" or "IsKeyJustUp" or "IsKeyDown" or "IsKeyJustDown" => "Use scriptGetKeyState for keyboard down and per-frame transitions. Add a controller binding. Win32 toggle and message-queue semantics require separate adaptation.",
                         _ => "Adapt this dependency in the copied project and analyze again."
                     };
                     Add(Severity.Blocker, "API_" + id.ToUpperInvariant(), file.RelativePath, tok.Line, reason, action);

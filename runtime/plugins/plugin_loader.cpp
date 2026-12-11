@@ -199,6 +199,10 @@ bool target_info(void* token, ShvNxTargetInfo* out, uint32_t bytes) {
 bool runtime_info(void* token, ScriptRuntimeInfo* out, uint32_t bytes) {
     return own(static_cast<Plugin*>(token)) && ScriptManager::Info(out, bytes);
 }
+bool key_state(void* token,uint32_t key,uint32_t* flags){
+    if(!own(static_cast<Plugin*>(token))||!Memory::IsWritable(reinterpret_cast<uintptr_t>(flags),sizeof(*flags)))return false;
+    return PluginCallbacks::KeyState(key,*flags);
+}
 bool code(Plugin& p,uintptr_t address){return address>=p.base+0x80&&address-p.base<p.text_bytes&&Memory::IsExecutable(address);}
 ShvNxResourceHandle resource_register(void* token, ShvNxResourceCleanup cleanup, void* context) {
     auto* p = static_cast<Plugin*>(token);
@@ -567,9 +571,9 @@ void load(Plugin& p){
     uint64_t capabilities=SHV_NX_CAP_MULTIPLE_SCRIPTS|SHV_NX_CAP_CONTROL_CALLBACKS|SHV_NX_CAP_RENDER_CALLBACKS|SHV_NX_CAP_PLUGIN_MEMORY|
         SHV_NX_CAP_TARGET_IDENTITY|SHV_NX_CAP_RUNTIME_DIAGNOSTICS|SHV_NX_CAP_STATIC_INITIALIZATION;
     if(EngineApi::Verified())capabilities|=SHV_NX_CAP_ENTITY_ENUMERATION|SHV_NX_CAP_SCRIPT_GLOBALS|SHV_NX_CAP_ENTITY_POINTERS|SHV_NX_CAP_CUSTOM_TEXTURES;
-    if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS;
+    if(EngineApi::KeyboardSupported())capabilities|=SHV_NX_CAP_KEYBOARD_CALLBACKS|SHV_NX_CAP_KEYBOARD_POLLING;
     p.extensions={sizeof(ShvNxExtensions),SHV_NX_EXTENSIONS_ABI_VERSION,capabilities,register_script,unregister_script,enumerate,global_ptr,entity_ptr,callback,create_texture,draw_texture,
-        target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info};
+        target_info,::getScriptHookVersion,::getScriptRuntimeStatus,runtime_info,key_state};
     uintptr_t bind_extensions=0;
     const auto extensions_result=sdk_call<uint32_t(*)(uintptr_t*,const void*,const char*)>(binding::ro_symbol)(&bind_extensions,p.module,"shvPluginBindExtensions");
     if(!extensions_result&&bind_extensions){

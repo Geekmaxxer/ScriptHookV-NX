@@ -9,6 +9,8 @@ public:
     static void Forget(void* owner);
     static bool Active(void* owner=nullptr);
     static uint32_t Failures(void* owner);
+    static void BeginInputFrame(uint32_t frame);
+    static bool KeyState(uint32_t key,uint32_t& flags);
     static void TickInput(uint32_t frame);
     static void TickRender(uint32_t frame);
 };
